@@ -472,7 +472,7 @@
         <div id="trackDist" class="text-[13px] font-extrabold tabular-nums text-[#ecfdf5]">–</div>
       </div>
       <div class="rounded-lg bg-[#064e3b]/80 border border-[#047857] p-2">
-        <div class="text-[9.5px] text-[#d1fae5]/80">ETA</div>
+        <div id="trackEtaLabel" class="text-[9.5px] text-[#d1fae5]/80 truncate">ETA</div>
         <div id="trackEta" class="text-[13px] font-extrabold tabular-nums text-emerald-300">–</div>
       </div>
     </div>
@@ -918,11 +918,43 @@
         return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km';
       }
 
+      function findNearestStop(v) {
+        if (!TRANSIT_STOPS || TRANSIT_STOPS.length === 0) return null;
+        const matching = TRANSIT_STOPS.filter(s => s.type === v.type);
+        const pool = matching.length > 0 ? matching : TRANSIT_STOPS;
+        let best = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < pool.length; i++) {
+          const d = haversineKm(v.lat, v.lng, pool[i].lat, pool[i].lng);
+          if (d < bestDist) {
+            bestDist = d;
+            best = pool[i];
+          }
+        }
+        return best ? { stop: best, distKm: bestDist } : null;
+      }
+
       function calcMetrics(v) {
         const distKm = haversineKm(state.userPos.lat, state.userPos.lng, v.lat, v.lng);
         const speed = v.speedKmh || TYPE_META[v.type].speedKmh;
-        const etaMin = Math.max(0.5, (distKm / speed) * 60);
-        return { distKm, etaMin };
+        let nextStop = v.nextStop || '';
+        let etaMin = null;
+
+        if (v.nextStopTimeMs && !isNaN(v.nextStopTimeMs)) {
+          etaMin = Math.max(0.5, (v.nextStopTimeMs - Date.now()) / 60000);
+        }
+
+        if (!nextStop || etaMin === null) {
+          const nearest = findNearestStop(v);
+          if (nearest) {
+            if (!nextStop) nextStop = nearest.stop.name;
+            if (etaMin === null) etaMin = Math.max(0.5, (nearest.distKm / speed) * 60);
+          }
+        }
+
+        if (!nextStop) nextStop = 'Ukjent stopp';
+        if (etaMin === null) etaMin = Math.max(0.5, (distKm / speed) * 60);
+        return { distKm, etaMin, nextStop };
       }
 
       function playChime() {
@@ -1177,11 +1209,26 @@
                 publishedName ||
                 fallbackRef ||
                 'Ukjent';
+              const onwardRaw = mvj.OnwardCalls && mvj.OnwardCalls.OnwardCall;
+              const firstOnward = Array.isArray(onwardRaw) ? onwardRaw[0] : onwardRaw;
+              const nextCall = firstOnward || mvj.MonitoredCall || null;
+              const nextStop = nextCall ? siriText(nextCall.StopPointName) : '';
+              const nextStopTimeStr = nextCall
+                ? (
+                    siriText(nextCall.ExpectedArrivalTime) ||
+                    siriText(nextCall.ExpectedDepartureTime) ||
+                    siriText(nextCall.AimedArrivalTime) ||
+                    siriText(nextCall.AimedDepartureTime)
+                  )
+                : '';
+              const nextStopTimeMs = nextStopTimeStr ? Date.parse(nextStopTimeStr) : null;
               return {
                 id: vehicleId,
                 type,
                 line,
                 dest: siriText(mvj.DestinationName) || publishedName || 'Ukjent destinasjon',
+                nextStop,
+                nextStopTimeMs: (nextStopTimeMs && !isNaN(nextStopTimeMs)) ? nextStopTimeMs : null,
                 lat: Number(loc.Latitude),
                 lng: Number(loc.Longitude),
                 speedKmh: TYPE_META[type].speedKmh,
@@ -1381,7 +1428,7 @@
             );
           });
           bodyHtml =
-            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:3px;">Neste og de 5 neste</div>' +
+            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:3px;">ETA ved ' + stop.name + ' (neste + 5)</div>' +
             rows.join('');
         }
         return (
@@ -1463,13 +1510,14 @@
         });
       }
 
-      function buildVehiclePopupHtml(v, distKm, etaMin) {
+      function buildVehiclePopupHtml(v, distKm, etaMin, nextStop) {
         const meta = TYPE_META[v.type];
         return (
           '<div style="font-size:12px;line-height:1.45;min-width:190px;">' +
           '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">' + meta.icon + ' ' + meta.label + ' ' + v.line + '</div>' +
           '<div style="color:#475569;margin-bottom:6px;">' + v.dest + '</div>' +
           '<div>Avstand: <strong>' + formatDist(distKm) + '</strong> • ETA: <strong>' + Math.max(1, Math.round(etaMin)) + ' min</strong></div>' +
+          '<div style="font-size:11px;color:#475569;margin-top:2px;">Neste stopp: <strong>' + nextStop + '</strong></div>' +
           '<div style="margin-top:4px;font-size:11px;color:#64748b;">Sist GPS: <strong>' + formatGpsAge(v.lastUpdated) + '</strong></div>' +
           '</div>'
         );
@@ -1486,7 +1534,7 @@
         const items = getFiltered();
         const activeIds = new Set();
 
-        items.forEach(({ v, distKm, etaMin }) => {
+        items.forEach(({ v, distKm, etaMin, nextStop }) => {
           activeIds.add(v.id);
           const meta = TYPE_META[v.type];
           const isWatched = state.watchedId === v.id;
@@ -1494,7 +1542,7 @@
             '<div class="veh-pill ' + (isWatched ? 'watched' : '') + '" style="background:' + meta.color + '">' +
             '<span>' + meta.icon + '</span><span>' + v.line + '</span>' +
             '</div>';
-          const popupHtml = buildVehiclePopupHtml(v, distKm, etaMin);
+          const popupHtml = buildVehiclePopupHtml(v, distKm, etaMin, nextStop);
 
           if (vehicleMarkers.has(v.id)) {
             const m = vehicleMarkers.get(v.id);
@@ -1529,7 +1577,7 @@
           return;
         }
         listEl.innerHTML = '';
-        items.forEach(({ v, distKm, etaMin }) => {
+        items.forEach(({ v, distKm, etaMin, nextStop }) => {
           const meta = TYPE_META[v.type];
           const isWatched = state.watchedId === v.id;
           const btn = document.createElement('button');
@@ -1546,6 +1594,7 @@
             '<div class="min-w-0">' +
             '<div class="text-[11px] font-bold truncate text-[#ecfdf5]">' + v.dest + '</div>' +
             '<div class="text-[10px] text-[#d1fae5]/80">' + meta.label + ' • ' + formatDist(distKm) + '</div>' +
+            '<div class="text-[9.5px] text-emerald-300/85 truncate">Neste stopp: ' + nextStop + '</div>' +
             '<div class="text-[9.5px] text-[#d1fae5]/65 tabular-nums">Sist GPS: ' + formatGpsAge(v.lastUpdated) + '</div>' +
             '</div>' +
             '</div>' +
@@ -1571,7 +1620,7 @@
           return;
         }
         const meta = TYPE_META[v.type];
-        const { distKm, etaMin } = calcMetrics(v);
+        const { distKm, etaMin, nextStop } = calcMetrics(v);
         card.classList.remove('hidden');
 
         const badge = document.getElementById('trackBadge');
@@ -1581,6 +1630,7 @@
         document.getElementById('trackDest').textContent = v.dest;
         document.getElementById('trackGps').textContent = 'Sist GPS: ' + formatGpsAge(v.lastUpdated);
         document.getElementById('trackDist').textContent = formatDist(distKm);
+        document.getElementById('trackEtaLabel').textContent = 'ETA til ' + nextStop;
         document.getElementById('trackEta').textContent = Math.max(1, Math.round(etaMin)) + ' min';
         document.getElementById('thresholdVal').textContent = state.thresholdMin;
 
