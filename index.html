@@ -1031,6 +1031,23 @@
         }, 15000);
       }
 
+      function siriText(val) {
+        if (val == null) return '';
+        if (typeof val === 'string' || typeof val === 'number') return String(val);
+        if (Array.isArray(val)) {
+          for (let i = 0; i < val.length; i++) {
+            const text = siriText(val[i]);
+            if (text) return text;
+          }
+          return '';
+        }
+        if (typeof val === 'object') {
+          if (val.value != null) return siriText(val.value);
+          if (val['#text'] != null) return siriText(val['#text']);
+        }
+        return '';
+      }
+
       async function fetchEnturVehicles(manualRefresh) {
         if (!state.enturEnabled) {
           updateSourceBadge('sim');
@@ -1059,20 +1076,25 @@
               const mvj = act.MonitoredVehicleJourney;
               const loc = mvj && mvj.VehicleLocation;
               if (!loc || loc.Latitude == null || loc.Longitude == null) return null;
-              const lineRef = mvj.LineRef || '';
-              const mode = String(mvj.VehicleMode || '').toLowerCase();
+              const lineRef = siriText(mvj.LineRef);
+              const mode = (Array.isArray(mvj.VehicleMode)
+                ? mvj.VehicleMode.map(siriText).join(' ')
+                : siriText(mvj.VehicleMode)).toLowerCase();
               let type = 'bus';
               if (mode.includes('rail') || lineRef.includes('VYG') || lineRef.includes('GOA')) type = 'train';
               else if (mode.includes('water') || mode.includes('ferry')) type = 'ferry';
 
-              const recordedMs = act.RecordedAtTime ? Date.parse(act.RecordedAtTime) : Date.now();
+              const recordedRaw = siriText(act.RecordedAtTime);
+              const recordedMs = recordedRaw ? Date.parse(recordedRaw) : Date.now();
+              const vehicleId =
+                siriText(mvj.VehicleRef) ||
+                siriText(mvj.FramedVehicleJourneyRef && mvj.FramedVehicleJourneyRef.DatedVehicleJourneyRef) ||
+                ('entur-' + Math.random().toString(36).slice(2));
               return {
-                id: mvj.VehicleRef || (mvj.FramedVehicleJourneyRef && mvj.FramedVehicleJourneyRef.DatedVehicleJourneyRef) || ('entur-' + Math.random().toString(36).slice(2)),
+                id: vehicleId,
                 type,
-                line: lineRef.split(':').pop() || 'Ukjent',
-                dest: (mvj.DestinationName && mvj.DestinationName[0] && mvj.DestinationName[0].value) ||
-                      (mvj.PublishedLineName && mvj.PublishedLineName[0] && mvj.PublishedLineName[0].value) ||
-                      'Ukjent destinasjon',
+                line: (lineRef ? lineRef.split(':').pop() : '') || siriText(mvj.PublishedLineName) || 'Ukjent',
+                dest: siriText(mvj.DestinationName) || siriText(mvj.PublishedLineName) || 'Ukjent destinasjon',
                 lat: Number(loc.Latitude),
                 lng: Number(loc.Longitude),
                 speedKmh: TYPE_META[type].speedKmh,
@@ -1099,6 +1121,7 @@
           updateSourceBadge('sim');
           if (manualRefresh) {
             advanceSimVehicles(true);
+            console.log(err)
             showToast('Entur utilgjengelig', 'Bruker lokal simulering som reserve.', 'info');
           }
         }
