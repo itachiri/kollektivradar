@@ -528,6 +528,7 @@
       const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
       const ENTUR_DATASETS = ['KOL', 'GOA'];
       const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
+      const ENTUR_GEOCODER_REVERSE_URL = 'https://api.entur.io/geocoder/v1/reverse';
       const ENTUR_CLIENT_NAME = 'italo-kollektivradar-sandnes';
       const DEFAULT_HOUSE = { lat: 58.8644315, lng: 5.7174614, name: 'Prestholsteigen 4' };
       const INITIAL_ZOOM = 17;
@@ -1213,35 +1214,236 @@
       // =========================================================
       // 10. RENDERING
       // =========================================================
+      const stopMarkers = new Map();
+      const stopPlaceIdCache = new Map();
+
+      function formatShortClock(ms) {
+        const d = new Date(ms);
+        return (
+          String(d.getHours()).padStart(2, '0') + ':' +
+          String(d.getMinutes()).padStart(2, '0')
+        );
+      }
+
+      function computeVehicleEtasForStop(stop, limit) {
+        const matching = state.vehicles.filter(v => v.type === stop.type);
+        const pool = matching.length > 0 ? matching : state.vehicles;
+        const now = Date.now();
+        return pool
+          .map(v => {
+            const distKm = haversineKm(stop.lat, stop.lng, v.lat, v.lng);
+            const speed = v.speedKmh || TYPE_META[v.type].speedKmh;
+            const etaMin = Math.max(0.5, (distKm / speed) * 60);
+            return {
+              line: v.line,
+              dest: v.dest,
+              type: v.type,
+              etaMin,
+              timeMs: now + etaMin * 60000,
+              realtime: state.dataSource === 'entur',
+            };
+          })
+          .sort((a, b) => a.etaMin - b.etaMin)
+          .slice(0, limit);
+      }
+
+      async function resolveStopPlaceId(stop) {
+        if (stopPlaceIdCache.has(stop.id)) return stopPlaceIdCache.get(stop.id);
+        const url =
+          ENTUR_GEOCODER_REVERSE_URL +
+          '?point.lat=' + encodeURIComponent(stop.lat) +
+          '&point.lon=' + encodeURIComponent(stop.lng) +
+          '&boundary.circle.radius=0.5&layers=venue&size=1';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Accept': 'application/json'
+            },
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) return null;
+          const json = await res.json();
+          const feature = json && json.features && json.features[0];
+          const id = feature && feature.properties && feature.properties.id;
+          if (id) {
+            stopPlaceIdCache.set(stop.id, id);
+            return id;
+          }
+        } catch (err) {
+          clearTimeout(timeout);
+          console.log('Entur reverse geocode error:', err);
+        }
+        return null;
+      }
+
+      async function fetchEnturStopDepartures(stop) {
+        const stopPlaceId = await resolveStopPlaceId(stop);
+        if (!stopPlaceId) return null;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(ENTUR_GRAPHQL_URL, {
+            method: 'POST',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              query:
+                'query($id: String!) {' +
+                '  stopPlace(id: $id) {' +
+                '    id name' +
+                '    estimatedCalls(numberOfDepartures: 6, timeRange: 14400) {' +
+                '      realtime' +
+                '      aimedArrivalTime expectedArrivalTime' +
+                '      aimedDepartureTime expectedDepartureTime' +
+                '      destinationDisplay { frontText }' +
+                '      serviceJourney { line { publicCode transportMode } }' +
+                '    }' +
+                '  }' +
+                '}',
+              variables: { id: stopPlaceId }
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) return null;
+          const json = await res.json();
+          const calls = (json && json.data && json.data.stopPlace && json.data.stopPlace.estimatedCalls) || [];
+          const now = Date.now();
+          return calls.slice(0, 6).map(call => {
+            const tsStr =
+              call.expectedArrivalTime ||
+              call.expectedDepartureTime ||
+              call.aimedArrivalTime ||
+              call.aimedDepartureTime;
+            const timeMs = tsStr ? Date.parse(tsStr) : now;
+            const etaMin = Math.max(0, (timeMs - now) / 60000);
+            const lineInfo = call.serviceJourney && call.serviceJourney.line;
+            const modeStr = String((lineInfo && lineInfo.transportMode) || '').toLowerCase();
+            let type = stop.type;
+            if (modeStr.includes('rail')) type = 'train';
+            else if (modeStr.includes('water') || modeStr.includes('ferry')) type = 'ferry';
+            else if (modeStr.includes('bus') || modeStr.includes('coach')) type = 'bus';
+            return {
+              line: (lineInfo && lineInfo.publicCode) || '?',
+              dest: (call.destinationDisplay && call.destinationDisplay.frontText) || 'Ukjent',
+              type,
+              etaMin,
+              timeMs,
+              realtime: Boolean(call.realtime),
+            };
+          });
+        } catch (err) {
+          clearTimeout(timeout);
+          console.log('Entur stop departures error:', err);
+          return null;
+        }
+      }
+
+      function buildStopPopupHtml(stop, distKm, arrivals, sourceLabel, loading) {
+        const meta = TYPE_META[stop.type];
+        let bodyHtml = '';
+        if (loading) {
+          bodyHtml = '<div style="padding:6px 0;color:#64748b;font-size:11px;">Henter neste avganger fra Entur…</div>';
+        } else if (!arrivals || arrivals.length === 0) {
+          bodyHtml = '<div style="padding:6px 0;color:#64748b;font-size:11px;">Ingen avganger funnet.</div>';
+        } else {
+          const rows = arrivals.map((a, idx) => {
+            const am = TYPE_META[a.type] || meta;
+            const etaRounded = Math.round(a.etaMin);
+            const etaText = etaRounded <= 0 ? 'Nå' : etaRounded + ' min';
+            const timeText = formatShortClock(a.timeMs);
+            const isNext = idx === 0;
+            const dot = a.realtime
+              ? '<span title="Sanntid" style="display:inline-block;width:6px;height:6px;border-radius:999px;background:#10b981;margin-right:3px;vertical-align:middle;"></span>'
+              : '';
+            return (
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:' + (isNext ? '5px 6px' : '3px 4px') + ';border-radius:6px;' +
+              (isNext ? 'background:#ecfdf5;border:1px solid #6ee7b7;margin-bottom:4px;' : 'border-bottom:1px solid #f1f5f9;') + '">' +
+              '<div style="display:flex;align-items:center;gap:5px;min-width:0;">' +
+              '<span style="display:inline-block;padding:1px 5px;border-radius:4px;background:' + am.color + ';color:#fff;font-weight:800;font-size:10px;white-space:nowrap;">' + a.line + '</span>' +
+              '<span style="font-size:11px;font-weight:' + (isNext ? '700' : '500') + ';color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;">' + a.dest + '</span>' +
+              '</div>' +
+              '<div style="text-align:right;white-space:nowrap;flex-shrink:0;">' +
+              '<span style="font-weight:' + (isNext ? '800' : '700') + ';font-size:' + (isNext ? '11.5px' : '10.5px') + ';color:' + (isNext ? '#047857' : '#334155') + ';">' + dot + etaText + '</span>' +
+              '<span style="font-size:9.5px;color:#64748b;margin-left:4px;">' + timeText + '</span>' +
+              '</div>' +
+              '</div>'
+            );
+          });
+          bodyHtml =
+            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:3px;">Neste og de 5 neste</div>' +
+            rows.join('');
+        }
+        return (
+          '<div style="font-size:12px;line-height:1.35;min-width:230px;">' +
+          '<div style="font-weight:800;font-size:12.5px;">' + meta.icon + ' ' + stop.name + '</div>' +
+          '<div style="font-size:10.5px;color:#64748b;margin-bottom:6px;">' + meta.label + 'stopp • ' + formatDist(distKm) + ' unna</div>' +
+          bodyHtml +
+          (sourceLabel ? '<div style="margin-top:5px;font-size:9.5px;color:#94a3b8;">Kilde: ' + sourceLabel + '</div>' : '') +
+          '</div>'
+        );
+      }
+
       function renderStops() {
-        stopLayer.clearLayers();
-        if (!state.showStops) return;
+        const activeIds = new Set();
         TRANSIT_STOPS.forEach(s => {
+          if (!state.showStops) return;
           if (state.filter !== 'all' && s.type !== state.filter) return;
+          activeIds.add(s.id);
           const meta = TYPE_META[s.type];
           const distKm = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
-          const circle = L.circleMarker([s.lat, s.lng], {
-            radius: 6,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: meta.color,
-            fillOpacity: 1,
-          }).addTo(stopLayer);
 
-          circle.bindTooltip(s.name, {
-            permanent: true,
-            direction: 'top',
-            offset: [0, -8],
-            className: 'stop-label',
-          });
+          let circle = stopMarkers.get(s.id);
+          if (!circle) {
+            circle = L.circleMarker([s.lat, s.lng], {
+              radius: 6,
+              color: '#ffffff',
+              weight: 2,
+              fillColor: meta.color,
+              fillOpacity: 1,
+            }).addTo(stopLayer);
 
-          circle.bindPopup(
-            '<div style="font-size:12px;line-height:1.45;min-width:155px;">' +
-            '<div style="font-weight:800;">' + meta.icon + ' ' + s.name + '</div>' +
-            '<div>Type: <strong>' + meta.label + 'stopp</strong></div>' +
-            '<div>Avstand: <strong>' + formatDist(distKm) + '</strong></div>' +
-            '</div>'
-          );
+            circle.bindTooltip(s.name, {
+              permanent: true,
+              direction: 'top',
+              offset: [0, -8],
+              className: 'stop-label',
+            });
+
+            circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 300 });
+
+            circle.on('popupopen', async function () {
+              const currentDist = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
+              if (state.enturEnabled) {
+                circle.setPopupContent(buildStopPopupHtml(s, currentDist, [], 'Entur', true));
+                const liveCalls = await fetchEnturStopDepartures(s);
+                if (!circle.isPopupOpen()) return;
+                if (liveCalls && liveCalls.length > 0) {
+                  circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
+                  return;
+                }
+              }
+              const est = computeVehicleEtasForStop(s, 6);
+              circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
+            });
+
+            stopMarkers.set(s.id, circle);
+          }
+        });
+
+        stopMarkers.forEach((marker, id) => {
+          if (!activeIds.has(id)) {
+            stopLayer.removeLayer(marker);
+            stopMarkers.delete(id);
+          }
         });
       }
 
