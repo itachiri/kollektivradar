@@ -287,6 +287,8 @@
       padding: 1px 5px;
       box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
       white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
     }
     .leaflet-tooltip.stop-label::before {
       display: none;
@@ -1404,21 +1406,35 @@
           let circle = stopMarkers.get(s.id);
           if (!circle) {
             circle = L.circleMarker([s.lat, s.lng], {
-              radius: 6,
+              radius: 8,
               color: '#ffffff',
               weight: 2,
               fillColor: meta.color,
               fillOpacity: 1,
+              interactive: true,
+              bubblingMouseEvents: false,
             }).addTo(stopLayer);
 
             circle.bindTooltip(s.name, {
               permanent: true,
               direction: 'top',
-              offset: [0, -8],
+              offset: [0, -10],
               className: 'stop-label',
+              interactive: true,
             });
 
             circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 300 });
+
+            const tooltip = circle.getTooltip();
+            if (tooltip) {
+              tooltip.on('click', function (ev) {
+                if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+                circle.openPopup();
+              });
+            }
+            circle.on('click', function () {
+              circle.openPopup();
+            });
 
             circle.on('popupopen', async function () {
               const currentDist = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
