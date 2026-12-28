@@ -525,7 +525,9 @@
       const POS_KEY = 'kollektivradar_user_pos_v8';
       const HOUSE_KEY = 'kollektivradar_house_pos_v8';
       const ENTUR_KEY = 'kollektivradar_entur_enabled_v8';
-      const ENTUR_VM_URL = 'https://api.entur.io/realtime/v1/rest/vm?datasetId=KOL';
+      const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
+      const ENTUR_DATASETS = ['KOL', 'GOA'];
+      const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
       const ENTUR_CLIENT_NAME = 'italo-kollektivradar-sandnes';
       const DEFAULT_HOUSE = { lat: 58.8644315, lng: 5.7174614, name: 'Prestholsteigen 4' };
       const INITIAL_ZOOM = 17;
@@ -1048,16 +1050,64 @@
         return '';
       }
 
-      async function fetchEnturVehicles(manualRefresh) {
-        if (!state.enturEnabled) {
-          updateSourceBadge('sim');
-          if (manualRefresh) advanceSimVehicles(true);
-          return;
+      const linePublicCodeCache = new Map();
+      const lineLookupFailed = new Set();
+
+      async function resolveLinePublicCodes(lineRefs) {
+        const missing = [...new Set(lineRefs)].filter(
+          ref => ref && ref.includes(':') && !linePublicCodeCache.has(ref) && !lineLookupFailed.has(ref)
+        );
+        if (missing.length === 0) return;
+
+        const CHUNK_SIZE = 100;
+        for (let i = 0; i < missing.length; i += CHUNK_SIZE) {
+          const chunk = missing.slice(i, i + CHUNK_SIZE);
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 5000);
+          try {
+            const res = await fetch(ENTUR_GRAPHQL_URL, {
+              method: 'POST',
+              headers: {
+                'ET-Client-Name': ENTUR_CLIENT_NAME,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({
+                query: 'query($ids: [ID!]) { lines(ids: $ids) { id publicCode } }',
+                variables: { ids: chunk }
+              }),
+              signal: controller.signal
+            });
+            clearTimeout(timeout);
+            if (!res.ok) continue;
+            const json = await res.json();
+            const lines = (json && json.data && json.data.lines) || [];
+            const found = new Set();
+            lines.forEach(l => {
+              if (l && l.id && l.publicCode) {
+                linePublicCodeCache.set(l.id, String(l.publicCode));
+                found.add(l.id);
+              }
+            });
+            chunk.forEach(id => {
+              if (!found.has(id)) lineLookupFailed.add(id);
+            });
+          } catch (err) {
+            clearTimeout(timeout);
+            console.log('Entur line lookup error:', err);
+          }
         }
+      }
+
+      function looksLikeInternalLineId(val) {
+        return /^\d+_\d+$/.test(val);
+      }
+
+      async function fetchEnturDataset(datasetId) {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 5000);
         try {
-          const res = await fetch(ENTUR_VM_URL, {
+          const res = await fetch(ENTUR_VM_BASE_URL + '?datasetId=' + encodeURIComponent(datasetId), {
             method: 'GET',
             headers: {
               'ET-Client-Name': ENTUR_CLIENT_NAME,
@@ -1066,10 +1116,34 @@
             signal: controller.signal
           });
           clearTimeout(timeout);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
+          if (!res.ok) throw new Error(datasetId + ' HTTP ' + res.status);
           const data = await res.json();
           const deliveries = (data && data.Siri && data.Siri.ServiceDelivery && data.Siri.ServiceDelivery.VehicleMonitoringDelivery) || [];
-          const activities = deliveries.reduce((acc, d) => acc.concat(d.VehicleActivity || []), []);
+          return deliveries.reduce((acc, d) => acc.concat(d.VehicleActivity || []), []);
+        } catch (err) {
+          clearTimeout(timeout);
+          throw err;
+        }
+      }
+
+      async function fetchEnturVehicles(manualRefresh) {
+        if (!state.enturEnabled) {
+          updateSourceBadge('sim');
+          if (manualRefresh) advanceSimVehicles(true);
+          return;
+        }
+        try {
+          const results = await Promise.allSettled(ENTUR_DATASETS.map(fetchEnturDataset));
+          const succeeded = results.filter(r => r.status === 'fulfilled');
+          if (succeeded.length === 0) {
+            throw results[0].reason || new Error('Ingen datasett svarte fra Entur');
+          }
+          const activities = succeeded.reduce((acc, r) => acc.concat(r.value), []);
+
+          const lineRefs = activities
+            .map(act => siriText(act.MonitoredVehicleJourney && act.MonitoredVehicleJourney.LineRef))
+            .filter(Boolean);
+          await resolveLinePublicCodes(lineRefs);
 
           const parsed = activities
             .map(act => {
@@ -1090,11 +1164,21 @@
                 siriText(mvj.VehicleRef) ||
                 siriText(mvj.FramedVehicleJourneyRef && mvj.FramedVehicleJourneyRef.DatedVehicleJourneyRef) ||
                 ('entur-' + Math.random().toString(36).slice(2));
+              const mappedCode = lineRef ? linePublicCodeCache.get(lineRef) : '';
+              const publishedName = siriText(mvj.PublishedLineName);
+              const fallbackRef = lineRef ? lineRef.split(':').pop() : '';
+              const line =
+                mappedCode ||
+                (publishedName && !looksLikeInternalLineId(publishedName) ? publishedName : '') ||
+                (fallbackRef && !looksLikeInternalLineId(fallbackRef) ? fallbackRef : '') ||
+                publishedName ||
+                fallbackRef ||
+                'Ukjent';
               return {
                 id: vehicleId,
                 type,
-                line: (lineRef ? lineRef.split(':').pop() : '') || siriText(mvj.PublishedLineName) || 'Ukjent',
-                dest: siriText(mvj.DestinationName) || siriText(mvj.PublishedLineName) || 'Ukjent destinasjon',
+                line,
+                dest: siriText(mvj.DestinationName) || publishedName || 'Ukjent destinasjon',
                 lat: Number(loc.Latitude),
                 lng: Number(loc.Longitude),
                 speedKmh: TYPE_META[type].speedKmh,
@@ -1114,7 +1198,6 @@
             showToast('Entur oppdatert', parsed.length + ' kjøretøy hentet i sanntid.', 'info');
           }
         } catch (err) {
-          clearTimeout(timeout);
           if (state.dataSource === 'entur') {
             state.vehicles = createInitialVehicles();
           }
