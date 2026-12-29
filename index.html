@@ -346,7 +346,6 @@
 
   <!-- To-raders kompakt #topbar (z-index: 1200) -->
   <header id="topbar">
-    <!-- Rad 1: Ren tittel (uten "K"-merke), kompakt statusmerke, Oppdater, Tema, Meny -->
     <div class="top-row-1">
       <div class="top-row-1-left">
         <span style="font-size:13px;font-weight:700;letter-spacing:0.01em;" class="whitespace-nowrap truncate text-[#ecfdf5]">KollektivRadar</span>
@@ -364,7 +363,6 @@
       </div>
     </div>
 
-    <!-- Rad 2: Horisontalt rullbart bånd for kartlag, Stopp, Min posisjon, Entur API PÅ/AV og Test varsel -->
     <div class="top-row-2">
       <button data-style="osm" class="style-btn pill-btn pill-btn-active">OSM</button>
       <button data-style="gray" class="style-btn pill-btn">Gråtone</button>
@@ -391,7 +389,6 @@
       <button id="btnCloseSidebar" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064e3b] hover:bg-[#065f46] border border-[#047857] text-[#ecfdf5] text-sm leading-none" title="Lukk panel">×</button>
     </div>
 
-    <!-- Filterknapper: Alle, Buss, Tog, Ferje -->
     <div class="px-2.5 py-1.5 border-b border-emerald-500/20 flex items-center gap-1 shrink-0">
       <button data-filter="all" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-bold bg-[#10b981] text-[#022c22] border border-[#34d399] transition">Alle</button>
       <button data-filter="bus" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#064e3b] text-[#d1fae5] border border-[#047857] hover:bg-[#065f46] transition">Buss</button>
@@ -399,7 +396,6 @@
       <button data-filter="ferry" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#064e3b] text-[#d1fae5] border border-[#047857] hover:bg-[#065f46] transition">Ferje</button>
     </div>
 
-    <!-- Kjøretøyliste -->
     <div id="vehicleList" class="flex-1 overflow-y-auto slim-scroll p-2 space-y-1"></div>
   </aside>
 
@@ -560,7 +556,7 @@
       function loadEnturEnabled() {
         try {
           const raw = localStorage.getItem(ENTUR_KEY);
-          if (raw === null) return false; // Standard: AV for rask og stabil forhåndsvisning
+          if (raw === null) return false; // Standard: AV for stabil forhåndsvisning
           return raw === 'true';
         } catch (e) {
           return false;
@@ -613,9 +609,11 @@
       let enturPollTimer = null;
 
       // =========================================================
-      // 3. KOLLEKTIVSTOPP RUNDT SANDNES / PRESTHOLSTEIGEN / STAVANGER
+      // 3. KOLLEKTIVSTOPP (RESERVE + DYNAMISK FRA ENTUR)
       // =========================================================
       const TRANSIT_STOPS = [
+        { id: 'st-prestholsteigen', name: 'Prestholsteigen', type: 'bus', lat: 58.8648, lng: 5.7168 },
+        { id: 'st-lura', name: 'Lura', type: 'bus', lat: 58.8662, lng: 5.7195 },
         { id: 'st-sandnes-sentrum', name: 'Sandnes sentrum stasjon', type: 'train', lat: 58.8538, lng: 5.7385 },
         { id: 'st-sandnes-rutebil', name: 'Sandnes rutebilstasjon', type: 'bus', lat: 58.8524, lng: 5.7352 },
         { id: 'st-skeiane', name: 'Skeiane', type: 'train', lat: 58.8428, lng: 5.7295 },
@@ -773,6 +771,8 @@
       tileSat.on('tileerror', onTileError);
 
       setMapStyle('osm');
+      map.on('moveend', fetchNearbyEnturStops);
+      map.on('zoomend', updateStopTooltipVisibility);
 
       map.invalidateSize();
       setTimeout(() => map.invalidateSize(), 200);
@@ -1254,17 +1254,18 @@
           updateSourceBadge('sim');
           if (manualRefresh) {
             advanceSimVehicles(true);
-            console.log(err)
+            console.log(err);
             showToast('Entur utilgjengelig', 'Bruker lokal simulering som reserve.', 'info');
           }
         }
       }
 
       // =========================================================
-      // 10. RENDERING
+      // 10. STOPP, DYNAMISK ENTUR-LASTING & RENDERING
       // =========================================================
       const stopMarkers = new Map();
       const stopPlaceIdCache = new Map();
+      let lastStopFetchKey = '';
 
       function formatShortClock(ms) {
         const d = new Date(ms);
@@ -1330,6 +1331,89 @@
         return null;
       }
 
+      async function fetchNearbyEnturStops() {
+        if (!state.enturEnabled) return;
+
+        const center = map.getCenter();
+        const zoom = map.getZoom();
+        if (zoom < 12) return;
+
+        const radius = zoom >= 16 ? 1200 : zoom >= 14 ? 3000 : 6000;
+        const key = center.lat.toFixed(3) + ',' + center.lng.toFixed(3) + ',' + radius;
+        if (key === lastStopFetchKey) return;
+        lastStopFetchKey = key;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 6000);
+
+        try {
+          const res = await fetch(ENTUR_GRAPHQL_URL, {
+            method: 'POST',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              query:
+                'query($lat: Float!, $lon: Float!, $maxDistance: Int!) {' +
+                '  nearest(latitude: $lat, longitude: $lon, maximumDistance: $maxDistance, filterByPlaceTypes: [stopPlace], first: 150) {' +
+                '    edges {' +
+                '      node {' +
+                '        place {' +
+                '          ... on StopPlace { id name latitude longitude transportMode }' +
+                '        }' +
+                '      }' +
+                '    }' +
+                '  }' +
+                '}',
+              variables: {
+                lat: center.lat,
+                lon: center.lng,
+                maxDistance: radius
+              }
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) return;
+
+          const json = await res.json();
+          const edges = (json && json.data && json.data.nearest && json.data.nearest.edges) || [];
+          const existingIds = new Set(TRANSIT_STOPS.map(s => s.id));
+          let added = 0;
+
+          edges.forEach(edge => {
+            const p = edge && edge.node && edge.node.place;
+            if (!p || !p.id || p.latitude == null || p.longitude == null) return;
+            if (existingIds.has(p.id)) return;
+
+            const modes = (p.transportMode || []).map(m => String(m).toLowerCase());
+            let type = 'bus';
+            if (modes.includes('rail')) type = 'train';
+            else if (modes.includes('water') || modes.includes('ferry')) type = 'ferry';
+
+            TRANSIT_STOPS.push({
+              id: p.id,
+              name: p.name || 'Ukjent stopp',
+              type,
+              lat: Number(p.latitude),
+              lng: Number(p.longitude)
+            });
+            stopPlaceIdCache.set(p.id, p.id);
+            existingIds.add(p.id);
+            added++;
+          });
+
+          if (added > 0) {
+            renderStops();
+          }
+        } catch (err) {
+          clearTimeout(timeout);
+          console.warn('Kunne ikke hente stopp fra Entur:', err.message);
+        }
+      }
+
       async function fetchEnturStopDepartures(stop) {
         const stopPlaceId = await resolveStopPlaceId(stop);
         if (!stopPlaceId) return null;
@@ -1348,7 +1432,7 @@
                 'query($id: String!) {' +
                 '  stopPlace(id: $id) {' +
                 '    id name' +
-                '    estimatedCalls(numberOfDepartures: 6, timeRange: 14400) {' +
+                '    estimatedCalls(numberOfDepartures: 5, timeRange: 14400) {' +
                 '      realtime' +
                 '      aimedArrivalTime expectedArrivalTime' +
                 '      aimedDepartureTime expectedDepartureTime' +
@@ -1366,7 +1450,7 @@
           const json = await res.json();
           const calls = (json && json.data && json.data.stopPlace && json.data.stopPlace.estimatedCalls) || [];
           const now = Date.now();
-          return calls.slice(0, 6).map(call => {
+          return calls.slice(0, 5).map(call => {
             const tsStr =
               call.expectedArrivalTime ||
               call.expectedDepartureTime ||
@@ -1428,7 +1512,7 @@
             );
           });
           bodyHtml =
-            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:3px;">ETA ved ' + stop.name + ' (neste + 5)</div>' +
+            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:3px;">Neste 5 avganger ved ' + stop.name + '</div>' +
             rows.join('');
         }
         return (
@@ -1441,8 +1525,21 @@
         );
       }
 
+      function updateStopTooltipVisibility() {
+        const showPermanent = map.getZoom() >= 15;
+        stopMarkers.forEach(marker => {
+          const tooltip = marker.getTooltip();
+          if (tooltip && tooltip.options) {
+            if (showPermanent) marker.openTooltip();
+            else marker.closeTooltip();
+          }
+        });
+      }
+
       function renderStops() {
         const activeIds = new Set();
+        const showPermanent = map.getZoom() >= 15;
+
         TRANSIT_STOPS.forEach(s => {
           if (!state.showStops) return;
           if (state.filter !== 'all' && s.type !== state.filter) return;
@@ -1453,17 +1550,16 @@
           let circle = stopMarkers.get(s.id);
           if (!circle) {
             circle = L.circleMarker([s.lat, s.lng], {
-              radius: 8,
+              radius: 10,
               color: '#ffffff',
-              weight: 2,
+              weight: 2.5,
               fillColor: meta.color,
               fillOpacity: 1,
               interactive: true,
-              bubblingMouseEvents: false,
             }).addTo(stopLayer);
 
             circle.bindTooltip(s.name, {
-              permanent: true,
+              permanent: showPermanent,
               direction: 'top',
               offset: [0, -10],
               className: 'stop-label',
@@ -1474,8 +1570,7 @@
 
             const tooltip = circle.getTooltip();
             if (tooltip) {
-              tooltip.on('click', function (ev) {
-                if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+              tooltip.on('click', function () {
                 circle.openPopup();
               });
             }
@@ -1494,7 +1589,7 @@
                   return;
                 }
               }
-              const est = computeVehicleEtasForStop(s, 6);
+              const est = computeVehicleEtasForStop(s, 5);
               circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
             });
 
@@ -1527,7 +1622,7 @@
         return state.vehicles
           .filter(v => state.filter === 'all' || v.type === state.filter)
           .map(v => ({ v, ...calcMetrics(v) }))
-          .sort((a, b) => a.etaMin - b.etaMin);
+          .sort((a, b) => a.distKm - b.distKm);
       }
 
       function renderMarkers() {
@@ -1770,6 +1865,7 @@
       document.getElementById('btnRefreshNow').onclick = function () {
         if (state.enturEnabled) {
           fetchEnturVehicles(true);
+          fetchNearbyEnturStops();
         } else {
           advanceSimVehicles(true);
         }
@@ -1783,6 +1879,8 @@
           updateSourceBadge('sim');
           startEnturPolling();
           fetchEnturVehicles(true);
+          lastStopFetchKey = '';
+          fetchNearbyEnturStops();
         } else {
           stopEnturPolling();
           state.vehicles = createInitialVehicles();
@@ -1847,6 +1945,7 @@
       if (state.enturEnabled) {
         startEnturPolling();
         fetchEnturVehicles(false);
+        fetchNearbyEnturStops();
       }
 
       setInterval(() => advanceSimVehicles(false), 5000);
