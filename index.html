@@ -204,11 +204,6 @@
       border-color: #34d399 !important;
       font-weight: 700;
     }
-    .pill-btn-muted {
-      background: rgba(6, 78, 59, 0.55) !important;
-      color: #d1fae5 !important;
-      border-color: rgba(4, 120, 87, 0.6) !important;
-    }
     .emerald-panel {
       background: rgba(2, 44, 34, 0.94);
       border: 1px solid rgba(16, 185, 129, 0.28);
@@ -333,7 +328,7 @@
       <div class="top-row-1-left">
         <span style="font-size:13px;font-weight:700;letter-spacing:0.01em;" class="whitespace-nowrap truncate text-[#ecfdf5]">KollektivRadar</span>
         <span id="sourceBadge" style="font-size:10px;padding:2px 7px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#064e3b] text-[#d1fae5] border border-[#047857]">
-          Lokal simulering (API av)
+          Kobler til Entur…
         </span>
       </div>
       <div class="top-row-1-right">
@@ -353,8 +348,8 @@
       <button data-style="sat" class="style-btn pill-btn">Satellitt</button>
       <span class="inline-block w-px h-3.5 bg-emerald-500/30 shrink-0 mx-0.5 align-middle"></span>
       <button id="btnToggleStops" title="Vis/skjul kollektivstopp med navn" class="pill-btn pill-btn-active">Stopp</button>
+      <button id="btnShowNearbyStops" title="Hent og vis stopp i nærheten av Min posisjon" class="pill-btn">Vis stopp i nærheten</button>
       <button id="btnOpenPos" title="Min posisjon" class="pill-btn">Min posisjon</button>
-      <button id="btnToggleEntur" title="Skru av/på API-kall til Entur" class="pill-btn pill-btn-muted">Entur API: AV</button>
       <button id="btnTestAlert" title="Test 5-min varsel" class="pill-btn">Test 5-min varsel</button>
     </div>
   </header>
@@ -499,9 +494,8 @@
       // =========================================================
       // 2. KONSTANTER, LAGRING OG TILSTAND
       // =========================================================
-      const POS_KEY = 'kollektivradar_user_pos_v9';
-      const HOUSE_KEY = 'kollektivradar_house_pos_v9';
-      const ENTUR_KEY = 'kollektivradar_entur_enabled_v9';
+      const POS_KEY = 'kollektivradar_user_pos_v10';
+      const HOUSE_KEY = 'kollektivradar_house_pos_v10';
       const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
       const ENTUR_DATASETS = ['KOL', 'GOA'];
       const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
@@ -530,20 +524,6 @@
 
       function saveCoords(key, obj) {
         try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
-      }
-
-      function loadEnturEnabled() {
-        try {
-          const raw = localStorage.getItem(ENTUR_KEY);
-          if (raw === null) return false;
-          return raw === 'true';
-        } catch (e) {
-          return false;
-        }
-      }
-
-      function saveEnturEnabled(val) {
-        try { localStorage.setItem(ENTUR_KEY, val ? 'true' : 'false'); } catch (e) {}
       }
 
       function formatClockTime(ts) {
@@ -577,7 +557,6 @@
         mapStyle: 'osm',
         darkMode: false,
         showStops: true,
-        enturEnabled: loadEnturEnabled(),
         dataSource: 'sim',
         filter: 'all',
         watchedId: null,
@@ -607,7 +586,7 @@
       let lastStopFetchKey = '';
 
       // =========================================================
-      // 4. SIMULERTE KJØRETØY
+      // 4. SIMULERTE KJØRETØY (RESERVE)
       // =========================================================
       function interpolateRoute(route, t) {
         if (!route || route.length === 0) return { lat: state.housePos.lat, lng: state.housePos.lng };
@@ -863,7 +842,7 @@
         userMarker.setLatLng([lat, lng]);
         userMarker.setPopupContent(buildUserPopupHtml());
         syncPosUI();
-        fetchNearbyEnturStops(true);
+        fetchNearbyEnturStops(true, false);
         renderAll();
         checkAlerts();
       }
@@ -990,7 +969,7 @@
       }
 
       // =========================================================
-      // 8. ENTUR SIRI-VM & GRAPHQL
+      // 8. ENTUR SIRI-VM & GRAPHQL (ALLTID PÅ)
       // =========================================================
       function updateSourceBadge(mode) {
         const badge = document.getElementById('sourceBadge');
@@ -1001,39 +980,16 @@
         if (mode === 'entur') {
           badge.textContent = 'Entur sanntid';
           badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#10b981] text-[#022c22] border border-[#34d399]';
-        } else if (!state.enturEnabled) {
-          badge.textContent = 'Lokal simulering (API av)';
-          badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#064e3b] text-[#d1fae5] border border-[#047857]';
         } else {
-          badge.textContent = 'Lokal simulering';
+          badge.textContent = 'Lokal reserve';
           badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/70 text-amber-200 border border-amber-500/50';
         }
       }
 
-      function syncEnturButton() {
-        const btn = document.getElementById('btnToggleEntur');
-        if (!btn) return;
-        if (state.enturEnabled) {
-          btn.textContent = 'Entur API: PÅ';
-          btn.className = 'pill-btn pill-btn-active';
-        } else {
-          btn.textContent = 'Entur API: AV';
-          btn.className = 'pill-btn pill-btn-muted';
-        }
-      }
-
-      function stopEnturPolling() {
-        if (enturPollTimer) {
-          clearInterval(enturPollTimer);
-          enturPollTimer = null;
-        }
-      }
-
       function startEnturPolling() {
-        stopEnturPolling();
-        if (!state.enturEnabled) return;
+        if (enturPollTimer) clearInterval(enturPollTimer);
         enturPollTimer = setInterval(() => {
-          if (state.enturEnabled) fetchEnturVehicles(false);
+          fetchEnturVehicles(false);
         }, 15000);
       }
 
@@ -1129,11 +1085,6 @@
       }
 
       async function fetchEnturVehicles(manualRefresh) {
-        if (!state.enturEnabled) {
-          updateSourceBadge('sim');
-          if (manualRefresh) advanceSimVehicles(true);
-          return;
-        }
         try {
           const results = await Promise.allSettled(ENTUR_DATASETS.map(fetchEnturDataset));
           const succeeded = results.filter(r => r.status === 'fulfilled');
@@ -1207,7 +1158,6 @@
             })
             .filter(Boolean);
 
-          if (!state.enturEnabled) return;
           if (parsed.length === 0) throw new Error('Tom respons fra Entur');
 
           state.vehicles = parsed;
@@ -1224,14 +1174,12 @@
           updateSourceBadge('sim');
           if (manualRefresh) {
             advanceSimVehicles(true);
-            showToast('Entur utilgjengelig', 'Bruker lokal simulering som reserve.', 'info');
+            showToast('Entur utilgjengelig', 'Bruker lokal reserve.', 'info');
           }
         }
       }
 
-      async function fetchNearbyEnturStops(force) {
-        if (!state.enturEnabled) return;
-
+      async function fetchNearbyEnturStops(force, showFeedback) {
         const lat = state.userPos.lat;
         const lng = state.userPos.lng;
         const key = lat.toFixed(4) + ',' + lng.toFixed(4);
@@ -1267,7 +1215,7 @@
             signal: controller.signal
           });
           clearTimeout(timeout);
-          if (!res.ok) return;
+          if (!res.ok) throw new Error('HTTP ' + res.status);
 
           const json = await res.json();
           const edges = (json && json.data && json.data.nearest && json.data.nearest.edges) || [];
@@ -1294,10 +1242,25 @@
 
           if (freshStops.length > 0) {
             transitStops = freshStops;
+            state.showStops = true;
+            const toggleBtn = document.getElementById('btnToggleStops');
+            if (toggleBtn) toggleBtn.className = 'pill-btn pill-btn-active';
             renderStops();
+            if (showFeedback) {
+              const bounds = L.latLngBounds(
+                freshStops.map(s => [s.lat, s.lng]).concat([[lat, lng]])
+              );
+              map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16 });
+              showToast('Stopp i nærheten', 'Viser de ' + freshStops.length + ' nærmeste stoppene ved Min posisjon.', 'info');
+            }
+          } else if (showFeedback) {
+            showToast('Ingen stopp funnet', 'Fant ingen stoppesteder innenfor 1 km fra Min posisjon.', 'info');
           }
         } catch (err) {
           clearTimeout(timeout);
+          if (showFeedback) {
+            showToast('Kunne ikke hente stopp', 'Sjekk tilkoblingen til Entur og prøv igjen.', 'info');
+          }
         }
       }
 
@@ -1529,14 +1492,12 @@
 
             circle.on('popupopen', async function () {
               const currentDist = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
-              if (state.enturEnabled) {
-                circle.setPopupContent(buildStopPopupHtml(s, currentDist, [], 'Entur', true));
-                const liveCalls = await fetchEnturStopDepartures(s);
-                if (!circle.isPopupOpen()) return;
-                if (liveCalls && liveCalls.length > 0) {
-                  circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
-                  return;
-                }
+              circle.setPopupContent(buildStopPopupHtml(s, currentDist, [], 'Entur', true));
+              const liveCalls = await fetchEnturStopDepartures(s);
+              if (!circle.isPopupOpen()) return;
+              if (liveCalls && liveCalls.length > 0) {
+                circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
+                return;
               }
               const est = computeVehicleEtasForStop(s, 5);
               circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
@@ -1705,7 +1666,7 @@
       }
 
       function advanceSimVehicles(manualRefresh) {
-        if (state.dataSource === 'entur' && state.enturEnabled) return;
+        if (state.dataSource === 'entur') return;
         const now = Date.now();
         state.vehicles.forEach(v => {
           if (!v.route || v.route.length < 2) return;
@@ -1721,7 +1682,7 @@
         checkAlerts();
         renderAll();
         if (manualRefresh) {
-          showToast('Posisjoner oppdatert', 'Lokal simulering oppdatert kl. ' + formatClockTime(now) + '.', 'info');
+          showToast('Posisjoner oppdatert', 'Lokal reserve oppdatert kl. ' + formatClockTime(now) + '.', 'info');
         }
       }
 
@@ -1745,6 +1706,10 @@
         state.showStops = !state.showStops;
         this.className = state.showStops ? 'pill-btn pill-btn-active' : 'pill-btn';
         renderStops();
+      };
+
+      document.getElementById('btnShowNearbyStops').onclick = function () {
+        fetchNearbyEnturStops(true, true);
       };
 
       document.getElementById('btnToggleSidebar').onclick = function () {
@@ -1810,31 +1775,8 @@
       };
 
       document.getElementById('btnRefreshNow').onclick = function () {
-        if (state.enturEnabled) {
-          fetchEnturVehicles(true);
-          fetchNearbyEnturStops(true);
-        } else {
-          advanceSimVehicles(true);
-        }
-      };
-
-      document.getElementById('btnToggleEntur').onclick = function () {
-        state.enturEnabled = !state.enturEnabled;
-        saveEnturEnabled(state.enturEnabled);
-        syncEnturButton();
-        if (state.enturEnabled) {
-          updateSourceBadge('sim');
-          startEnturPolling();
-          fetchEnturVehicles(true);
-          fetchNearbyEnturStops(true);
-        } else {
-          stopEnturPolling();
-          transitStops = DEFAULT_STOPS.map(s => ({ ...s }));
-          state.vehicles = createInitialVehicles();
-          updateSourceBadge('sim');
-          renderAll();
-          showToast('Entur API skrudd av', 'Kjører nå ren lokal simulering.', 'info');
-        }
+        fetchEnturVehicles(true);
+        fetchNearbyEnturStops(true, false);
       };
 
       document.querySelectorAll('.filter-chip').forEach(btn => {
@@ -1881,19 +1823,15 @@
       };
 
       // =========================================================
-      // 11. OPPSTART
+      // 11. OPPSTART (Entur API alltid på)
       // =========================================================
       state.vehicles = createInitialVehicles();
-      syncEnturButton();
-      updateSourceBadge('sim');
       syncPosUI();
       renderAll();
 
-      if (state.enturEnabled) {
-        startEnturPolling();
-        fetchEnturVehicles(false);
-        fetchNearbyEnturStops(true);
-      }
+      startEnturPolling();
+      fetchEnturVehicles(false);
+      fetchNearbyEnturStops(true, false);
 
       setInterval(() => advanceSimVehicles(false), 5000);
       setInterval(() => {
