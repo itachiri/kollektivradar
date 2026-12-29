@@ -889,6 +889,7 @@
 
       const userMarker = L.marker([state.userPos.lat, state.userPos.lng], {
         draggable: true,
+        autoPan: true,
         zIndexOffset: 1500,
         icon: L.divIcon({
           className: '',
@@ -898,19 +899,62 @@
         }),
       }).addTo(map);
 
+      function buildUserPopupHtml() {
+        return (
+          '<div style="font-size:12px;line-height:1.45;color:#f0fdfa;">' +
+          '<strong>📍 Min posisjon</strong><br/>' +
+          state.userPos.source + '<br/>' +
+          '<span style="color:#cffafe;opacity:0.85;">' + state.userPos.lat.toFixed(5) + ', ' + state.userPos.lng.toFixed(5) + '</span>' +
+          '</div>'
+        );
+      }
+
       userMarker.bindTooltip('Min posisjon', {
         permanent: true,
         direction: 'bottom',
         offset: [0, 14],
         className: 'user-pos-label',
+        interactive: false,
+      });
+
+      userMarker.bindPopup(buildUserPopupHtml());
+
+      // Stopp hendelsesbobling fra markøren og sikre at draing ikke forstyrres
+      userMarker.on('dragstart', function (ev) {
+        if (ev && ev.originalEvent && ev.originalEvent.stopPropagation) {
+          ev.originalEvent.stopPropagation();
+        }
+        userMarker.closePopup();
+      });
+
+      // Oppdater UI-koordinater live mens prikken flyttes
+      userMarker.on('move', function () {
+        const ll = userMarker.getLatLng && userMarker.getLatLng();
+        if (!ll) return;
+        const liveEl = document.getElementById('posLiveText');
+        const latInput = document.getElementById('inputLat');
+        const lngInput = document.getElementById('inputLng');
+        if (liveEl) liveEl.textContent = ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5);
+        if (latInput) latInput.value = ll.lat.toFixed(6);
+        if (lngInput) lngInput.value = ll.lng.toFixed(6);
+      });
+
+      // Oppdater state, localStorage, popup og hent de 10 nærmeste stoppene når prikken slippes
+      userMarker.on('dragend', function () {
+        const ll = userMarker.getLatLng && userMarker.getLatLng();
+        if (!ll) return;
+        updateUserPos(ll.lat, ll.lng, 'Manuell');
       });
 
       function syncPosUI() {
-        document.getElementById('posSourceText').textContent = state.userPos.source;
-        document.getElementById('posLiveText').textContent =
-          state.userPos.lat.toFixed(5) + ', ' + state.userPos.lng.toFixed(5);
-        document.getElementById('inputLat').value = state.userPos.lat.toFixed(6);
-        document.getElementById('inputLng').value = state.userPos.lng.toFixed(6);
+        const sourceEl = document.getElementById('posSourceText');
+        const liveEl = document.getElementById('posLiveText');
+        const latInput = document.getElementById('inputLat');
+        const lngInput = document.getElementById('inputLng');
+        if (sourceEl) sourceEl.textContent = state.userPos.source;
+        if (liveEl) liveEl.textContent = state.userPos.lat.toFixed(5) + ', ' + state.userPos.lng.toFixed(5);
+        if (latInput) latInput.value = state.userPos.lat.toFixed(6);
+        if (lngInput) lngInput.value = state.userPos.lng.toFixed(6);
       }
 
       function updateUserPos(lat, lng, source) {
@@ -919,7 +963,7 @@
         userMarker.setLatLng([lat, lng]);
         userMarker.setPopupContent(buildUserPopupHtml());
         syncPosUI();
-        fetchNearbyEnturStops(true, false);
+        fetchNearbyEnturStops(true, true);
         renderAll();
         checkAlerts();
       }
@@ -1288,7 +1332,7 @@
             body: JSON.stringify({
               query:
                 'query($lat: Float!, $lon: Float!) {' +
-                '  nearest(latitude: $lat, longitude: $lon, maximumDistance: 1000, filterByPlaceTypes: [stopPlace], first: 10) {' +
+                '  nearest(latitude: $lat, longitude: $lon, maximumDistance: 1500, filterByPlaceTypes: [stopPlace], first: 10) {' +
                 '    edges {' +
                 '      node {' +
                 '        place {' +
@@ -1333,6 +1377,8 @@
             state.showStops = true;
             const toggleBtn = document.getElementById('btnToggleStops');
             if (toggleBtn) toggleBtn.className = 'pill-btn pill-btn-active';
+            stopMarkers.clear();
+            stopLayer.clearLayers();
             renderStops();
             if (showFeedback) {
               const bounds = L.latLngBounds(
@@ -1342,7 +1388,7 @@
               showToast('Stopp i nærheten', 'Viser de ' + freshStops.length + ' nærmeste stoppene ved Min posisjon.', 'info');
             }
           } else if (showFeedback) {
-            showToast('Ingen stopp funnet', 'Fant ingen stoppesteder innenfor 1 km fra Min posisjon.', 'info');
+            showToast('Ingen stopp funnet', 'Fant ingen stoppesteder innenfor 1,5 km fra Min posisjon.', 'info');
           }
         } catch (err) {
           clearTimeout(timeout);
