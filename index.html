@@ -14,12 +14,12 @@
   <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
   <link id="pwaManifest" rel="manifest" href="" />
 
-  <!-- Google Fonts: Lobster Two (bold italic title) & Inter (clean UI) -->
+  <!-- Google Fonts: Lobster Two (title) + Inter (UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lobster+Two:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS CDN -->
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -27,9 +27,14 @@
       theme: {
         extend: {
           colors: {
-            bus: '#14b8a6',
-            train: '#3b82f6',
-            ferry: '#06b6d4',
+            deep: '#032530',
+            surface: '#053c47',
+            mid: '#084c5c',
+            borderTeal: '#0d6073',
+            tealAccent: '#14b8a6',
+            mint: '#2dd4bf',
+            skyAccent: '#38bdf8',
+            aqua: '#5eead4',
           }
         }
       }
@@ -42,12 +47,11 @@
 
   <style>
     :root {
-      --topbar-h: 78px;
+      --topbar-h: 58px;
       --bg-deep: #032530;
-      --bg-surface: #04323b;
-      --bg-primary: #053c47;
+      --bg-surface: #053c47;
       --bg-mid: #084c5c;
-      --bg-border: #0b5d70;
+      --bg-border: #0d6073;
       --accent-teal: #14b8a6;
       --accent-mint: #2dd4bf;
       --accent-sky: #38bdf8;
@@ -66,19 +70,17 @@
       line-height: 1.35;
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: var(--bg-deep);
+      color: var(--text-light);
     }
 
-    /* Full-screen map */
+    /* Full-screen Map */
     #map {
       position: fixed;
       inset: 0;
       width: 100vw;
       height: 100dvh;
       z-index: 1;
-      background: #e5e7eb;
-    }
-    body.dark #map {
-      background: var(--bg-deep);
+      background: #032530;
     }
     body.dark .leaflet-tile-pane {
       filter: invert(95%) hue-rotate(180deg) brightness(95%) contrast(92%);
@@ -89,18 +91,40 @@
       font-family: 'Lobster Two', Georgia, serif;
       font-style: italic;
       font-weight: 700;
-      font-size: clamp(16px, 4.3vw, 22px);
+      font-size: clamp(17px, 4vw, 22px);
       line-height: 1.15;
       color: var(--text-light);
-      text-shadow: 0 2px 10px rgba(56, 189, 248, 0.3);
+      text-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
       white-space: nowrap;
       flex-shrink: 0;
       letter-spacing: 0.01em;
     }
 
-    /* Z-index hierarchy */
+    /* Delicate decorative flower accents for #topbar (non-blocking) */
+    .topbar-flower-accent {
+      position: absolute;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      opacity: 0.85;
+    }
+    .topbar-flower-left {
+      top: -4px;
+      left: -6px;
+    }
+    .topbar-flower-right {
+      bottom: -5px;
+      right: -4px;
+    }
+    .title-blossom {
+      flex-shrink: 0;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 4px rgba(244, 114, 182, 0.35));
+    }
+
+    /* Z-index hierarchy for Leaflet controls */
     .leaflet-top {
-      top: calc(var(--topbar-h, 78px) + 10px) !important;
+      top: calc(var(--topbar-h, 58px) + 12px) !important;
       z-index: 800 !important;
     }
     .leaflet-bottom {
@@ -109,107 +133,125 @@
     .leaflet-control-attribution {
       font-size: 9px !important;
       opacity: 0.85;
+      background: rgba(3, 37, 48, 0.65) !important;
+      color: var(--text-muted) !important;
+      border-radius: 6px 0 0 0;
+    }
+    .leaflet-control-attribution a {
+      color: var(--accent-aqua) !important;
     }
 
-    /* Two-row compact glassmorphic topbar */
+    /* Single clean row glassmorphic topbar (wraps tidily on narrow mobile) */
     #topbar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 1200;
-      background: rgba(5, 60, 71, 0.84);
-      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      overflow: hidden;
+      background: rgba(3, 37, 48, 0.55);
+      border-bottom: 1px solid rgba(94, 234, 212, 0.22);
       color: var(--text-light);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      padding: 6px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      box-shadow: 0 6px 24px rgba(3, 37, 48, 0.5);
-    }
-    .top-row-1 {
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      padding: 8px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
       flex-wrap: wrap;
-      width: 100%;
+      gap: 8px;
+      box-shadow: 0 8px 30px rgba(3, 37, 48, 0.36);
     }
-    .top-row-1-left {
+    .topbar-left {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
       min-width: 0;
-      flex: 1 1 auto;
+      flex: 0 1 auto;
     }
-    .top-row-1-right {
+    .topbar-right {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-    .top-row-2 {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      overflow-x: auto;
-      white-space: nowrap;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-      padding-top: 4px;
-      padding-bottom: 1px;
-      border-top: 1px solid rgba(94, 234, 212, 0.16);
-      width: 100%;
-    }
-    .top-row-2::-webkit-scrollbar {
-      display: none;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
-    /* Floating glassmorphic panels positioned below #topbar */
-    #sidebar {
-      position: fixed;
-      top: calc(var(--topbar-h, 78px) + 10px) !important;
-      left: 10px;
-      width: min(296px, calc(100vw - 20px));
-      max-height: calc(100dvh - var(--topbar-h, 78px) - 20px);
-      z-index: 1000;
-    }
-    #posPanel {
-      position: fixed;
-      top: calc(var(--topbar-h, 78px) + 10px) !important;
-      right: 10px;
-      width: min(286px, calc(100vw - 20px));
-      max-height: calc(100dvh - var(--topbar-h, 78px) - 20px);
-      overflow-y: auto;
-      z-index: 1000;
-    }
+    /* Floating panels positioned safely below #topbar */
     #alertBanner {
       position: fixed;
-      top: calc(var(--topbar-h, 78px) + 10px) !important;
+      top: calc(var(--topbar-h, 58px) + 12px);
       left: 50%;
       transform: translateX(-50%);
-      width: min(400px, calc(100vw - 24px));
-      z-index: 1100;
+      width: min(380px, calc(100vw - 24px));
+      z-index: 1300;
       pointer-events: none;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
+
+    #sidebar {
+      position: fixed;
+      top: calc(var(--topbar-h, 58px) + 12px);
+      left: 10px;
+      width: min(300px, calc(100vw - 20px));
+      max-height: calc(100dvh - var(--topbar-h, 58px) - 24px);
+      z-index: 1100;
+    }
+
+    #posPanel {
+      position: fixed;
+      top: calc(var(--topbar-h, 58px) + 12px);
+      right: 10px;
+      width: min(300px, calc(100vw - 20px));
+      max-height: calc(100dvh - var(--topbar-h, 58px) - 24px);
+      overflow-y: auto;
+      z-index: 1100;
+    }
+
     #trackCard {
       position: fixed;
-      bottom: 10px;
-      right: 10px;
-      width: min(298px, calc(100vw - 20px));
-      z-index: 1000;
+      bottom: 12px;
+      right: 12px;
+      width: min(300px, calc(100vw - 24px));
+      z-index: 1100;
+    }
+
+    /* Map style dropdown */
+    #mapStyleDropdown {
+      position: fixed;
+      top: calc(var(--topbar-h, 58px) + 6px);
+      right: 12px;
+      min-width: 152px;
+      z-index: 1250;
+      padding: 6px;
+      border-radius: 14px;
+      background: rgba(3, 37, 48, 0.88);
+      border: 1px solid rgba(94, 234, 212, 0.28);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: 0 14px 32px rgba(3, 37, 48, 0.52);
+    }
+
+    /* Reusable Dark Blue-Teal Glassmorphic Surfaces */
+    .glass-panel {
+      background: rgba(3, 37, 48, 0.62);
+      border: 1px solid rgba(94, 234, 212, 0.24);
+      color: var(--text-light);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: 0 16px 40px rgba(3, 37, 48, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
     /* Buttons */
     .icon-btn {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       flex-shrink: 0;
       border-radius: 999px;
       display: inline-flex;
@@ -217,61 +259,94 @@
       justify-content: center;
       font-size: 13px;
       line-height: 1;
-      background: rgba(4, 50, 59, 0.85);
+      background: rgba(5, 60, 71, 0.68);
       color: var(--text-light);
-      border: 1px solid var(--bg-border);
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      border: 1px solid rgba(45, 212, 191, 0.3);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
     }
     .icon-btn:hover {
-      background: var(--bg-mid);
+      background: rgba(8, 76, 92, 0.9);
       border-color: var(--accent-sky);
       transform: translateY(-1px);
     }
+
     .pill-btn {
       flex-shrink: 0;
       white-space: nowrap;
       font-size: 10.5px;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-weight: 600;
       letter-spacing: 0.01em;
-      border: 1px solid var(--bg-border);
-      background: rgba(4, 50, 59, 0.82);
+      border: 1px solid rgba(45, 212, 191, 0.3);
+      background: rgba(5, 60, 71, 0.68);
       color: var(--text-muted);
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
     .pill-btn:hover {
-      background: var(--bg-mid);
+      background: rgba(8, 76, 92, 0.9);
       color: var(--text-light);
       border-color: var(--accent-mint);
     }
-    .pill-btn-active {
-      background: var(--accent-teal) !important;
+
+    .map-style-option {
+      width: 100%;
+      text-align: left;
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .map-style-option:hover {
+      background: rgba(8, 76, 92, 0.75);
+      color: var(--text-light);
+    }
+    .map-style-option-active {
+      background: rgba(20, 184, 166, 0.9) !important;
       color: var(--bg-deep) !important;
       border-color: var(--accent-aqua) !important;
       font-weight: 700;
     }
-    .teal-panel {
-      background: rgba(3, 37, 48, 0.84);
-      border: 1px solid rgba(45, 212, 191, 0.28);
-      color: var(--text-light);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+
+    .veh-card {
+      background: rgba(5, 60, 71, 0.45);
+      border: 1px solid rgba(45, 212, 191, 0.22);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .veh-card:hover {
+      background: rgba(8, 76, 92, 0.72);
+      border-color: rgba(94, 234, 212, 0.48);
+    }
+    .veh-card-watched {
+      background: rgba(13, 96, 115, 0.76);
+      border: 1px solid var(--accent-aqua);
+      box-shadow: 0 2px 12px rgba(20, 184, 166, 0.28);
     }
 
-    /* Dark Blue-Teal Leaflet Popups */
+    /* Translucent #053c47 Leaflet Popups */
     .leaflet-popup-content-wrapper {
-      background: rgba(3, 37, 48, 0.92);
+      background: rgba(5, 60, 71, 0.94);
       color: var(--text-light);
-      border: 1px solid rgba(45, 212, 191, 0.35);
+      border: 1px solid rgba(94, 234, 212, 0.35);
       border-radius: 14px;
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      box-shadow: 0 12px 32px rgba(3, 37, 48, 0.6);
+      box-shadow: 0 12px 32px rgba(3, 37, 48, 0.62);
     }
     .leaflet-popup-tip {
-      background: rgba(3, 37, 48, 0.92);
-      border: 1px solid rgba(45, 212, 191, 0.25);
+      background: rgba(5, 60, 71, 0.94);
+      border: 1px solid rgba(94, 234, 212, 0.22);
     }
     .leaflet-container a.leaflet-popup-close-button {
       color: var(--text-muted);
@@ -283,7 +358,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: var(--bg-surface);
+      background: rgba(3, 37, 48, 0.85);
       border: 1px solid var(--bg-border);
       padding: 0;
       font-size: 14px;
@@ -293,10 +368,10 @@
       color: var(--text-light);
     }
 
-    /* Stop tooltip labels */
+    /* Tooltips */
     .leaflet-tooltip.stop-label {
       background: rgba(255, 255, 255, 0.95);
-      border: 1px solid rgba(11, 93, 112, 0.45);
+      border: 1px solid rgba(13, 96, 115, 0.45);
       border-radius: 5px;
       color: #032530;
       font-size: 10px;
@@ -307,16 +382,13 @@
       pointer-events: auto;
       cursor: pointer;
     }
-    .leaflet-tooltip.stop-label::before {
-      display: none;
-    }
+    .leaflet-tooltip.stop-label::before { display: none; }
     body.dark .leaflet-tooltip.stop-label {
       background: rgba(3, 37, 48, 0.94);
       border-color: rgba(56, 189, 248, 0.45);
       color: var(--text-light);
     }
 
-    /* 3D house label & wrapper */
     .leaflet-tooltip.house-label {
       background: rgba(3, 37, 48, 0.94);
       border: 1px solid var(--bg-border);
@@ -328,13 +400,12 @@
       box-shadow: 0 3px 8px rgba(3, 37, 48, 0.55);
       white-space: nowrap;
     }
-    .leaflet-tooltip.house-label::before {
-      display: none;
-    }
+    .leaflet-tooltip.house-label::before { display: none; }
+
     .house-3d-wrap {
-      filter: drop-shadow(0 5px 7px rgba(15, 23, 42, 0.38));
+      filter: drop-shadow(0 5px 7px rgba(15, 23, 42, 0.4));
       transition: transform 0.18s ease;
-      cursor: grab;
+      cursor: pointer;
     }
     .house-3d-wrap:hover {
       transform: translateY(-2px) scale(1.06);
@@ -376,9 +447,7 @@
       white-space: nowrap;
       pointer-events: none;
     }
-    .leaflet-tooltip.user-pos-label::before {
-      display: none;
-    }
+    .leaflet-tooltip.user-pos-label::before { display: none; }
 
     /* Vehicle pills */
     .veh-pill {
@@ -395,105 +464,141 @@
       cursor: pointer;
       transition: transform 0.15s ease;
     }
-    .veh-pill:hover {
-      transform: scale(1.1);
-    }
+    .veh-pill:hover { transform: scale(1.1); }
     .veh-pill.watched {
       box-shadow: 0 0 0 2.5px #ef4444, 0 0 0 6px rgba(239, 68, 68, 0.32), 0 4px 10px rgba(0, 0, 0, 0.4);
       transform: scale(1.14);
     }
 
-    /* Custom slim scrollbar */
-    .slim-scroll::-webkit-scrollbar {
-      width: 4px;
-    }
+    /* Slim scrollbar */
+    .slim-scroll::-webkit-scrollbar { width: 4px; }
     .slim-scroll::-webkit-scrollbar-thumb {
       background: rgba(56, 189, 248, 0.38);
       border-radius: 9999px;
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+<body class="bg-[#032530] text-[#f0fdfa]">
 
   <!-- Full-screen Map Container -->
   <div id="map">
-    <div id="mapFallback" class="hidden fixed inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-200 dark:bg-slate-900 z-[2000]">
+    <div id="mapFallback" class="hidden fixed inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#032530] z-[2000]">
       <div class="text-lg font-bold mb-1">Kunne ikke laste kartet (Leaflet)</div>
-      <p class="text-sm text-slate-600 dark:text-slate-300 max-w-sm">
+      <p class="text-sm text-[#ccfbf1]/80 max-w-sm">
         Sjekk internettforbindelsen din eller om unpkg.com er blokkert, og last siden på nytt.
       </p>
     </div>
   </div>
 
-  <!-- Two-row Compact Glassmorphic Topbar -->
+  <!-- Topbar: Single clean row on desktop, tidy flex-wrap on mobile -->
   <header id="topbar">
-    <div class="top-row-1">
-      <div class="top-row-1-left">
-        <span class="app-title">Rosalina-KollektivApp</span>
-        <span id="sourceBadge" style="font-size:10px;padding:2px 7px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#04323b] text-[#ccfbf1] border border-[#0b5d70]">
-          Kobler til Entur…
-        </span>
-      </div>
-      <div class="top-row-1-right">
-        <button id="btnRefreshNow" title="Oppdater nå" class="icon-btn">↻</button>
-        <button id="btnTheme" title="Bytt lyst/mørkt tema" class="icon-btn">
-          <span id="iconMoon">🌙</span>
-          <span id="iconSun" class="hidden">☀️</span>
-        </button>
-        <button id="btnToggleSidebar" title="Vis/skjul kjøretøyliste" class="icon-btn">☰</button>
-      </div>
-    </div>
+    <!-- Decorative corner blossoms (pointer-events: none) -->
+    <svg class="topbar-flower-accent topbar-flower-left" width="54" height="44" viewBox="0 0 54 44" fill="none" aria-hidden="true">
+      <g transform="translate(14,16) rotate(-18)">
+        <ellipse cx="0" cy="-7" rx="3.4" ry="5.5" fill="#fbcfe8" opacity="0.55"/>
+        <ellipse cx="0" cy="7" rx="3.4" ry="5.5" fill="#f9a8d4" opacity="0.5"/>
+        <ellipse cx="-7" cy="0" rx="5.5" ry="3.4" fill="#5eead4" opacity="0.48"/>
+        <ellipse cx="7" cy="0" rx="5.5" ry="3.4" fill="#f0fdfa" opacity="0.55"/>
+        <circle cx="0" cy="0" r="2.6" fill="#fde68a" opacity="0.85"/>
+      </g>
+      <g transform="translate(34,8) rotate(22) scale(0.7)">
+        <ellipse cx="0" cy="-7" rx="3.2" ry="5.2" fill="#38bdf8" opacity="0.45"/>
+        <ellipse cx="0" cy="7" rx="3.2" ry="5.2" fill="#5eead4" opacity="0.45"/>
+        <ellipse cx="-7" cy="0" rx="5.2" ry="3.2" fill="#fbcfe8" opacity="0.5"/>
+        <ellipse cx="7" cy="0" rx="5.2" ry="3.2" fill="#f0fdfa" opacity="0.5"/>
+        <circle cx="0" cy="0" r="2.3" fill="#fde68a" opacity="0.8"/>
+      </g>
+      <path d="M22,22 Q29,25 36,19" stroke="#2dd4bf" stroke-width="1" stroke-linecap="round" opacity="0.4"/>
+    </svg>
+    <svg class="topbar-flower-accent topbar-flower-right" width="58" height="44" viewBox="0 0 58 44" fill="none" aria-hidden="true">
+      <g transform="translate(42,26) rotate(14)">
+        <ellipse cx="0" cy="-7" rx="3.4" ry="5.5" fill="#5eead4" opacity="0.48"/>
+        <ellipse cx="0" cy="7" rx="3.4" ry="5.5" fill="#fbcfe8" opacity="0.55"/>
+        <ellipse cx="-7" cy="0" rx="5.5" ry="3.4" fill="#f0fdfa" opacity="0.5"/>
+        <ellipse cx="7" cy="0" rx="5.5" ry="3.4" fill="#38bdf8" opacity="0.45"/>
+        <circle cx="0" cy="0" r="2.6" fill="#fde68a" opacity="0.85"/>
+      </g>
+      <g transform="translate(22,34) rotate(-20) scale(0.68)">
+        <ellipse cx="0" cy="-7" rx="3.2" ry="5.2" fill="#f9a8d4" opacity="0.5"/>
+        <ellipse cx="0" cy="7" rx="3.2" ry="5.2" fill="#2dd4bf" opacity="0.42"/>
+        <ellipse cx="-7" cy="0" rx="5.2" ry="3.2" fill="#f0fdfa" opacity="0.5"/>
+        <ellipse cx="7" cy="0" rx="5.2" ry="3.2" fill="#fbcfe8" opacity="0.5"/>
+        <circle cx="0" cy="0" r="2.3" fill="#fde68a" opacity="0.8"/>
+      </g>
+    </svg>
 
-    <div class="top-row-2">
-      <button data-style="osm" class="style-btn pill-btn pill-btn-active">OSM</button>
-      <button data-style="gray" class="style-btn pill-btn">Gråtone</button>
-      <button data-style="color" class="style-btn pill-btn">Farge</button>
-      <button data-style="sat" class="style-btn pill-btn">Satellitt</button>
-      <span class="inline-block w-px h-3.5 bg-sky-400/30 shrink-0 mx-0.5 align-middle"></span>
-      <button id="btnToggleStops" title="Vis/skjul kollektivstopp med navn" class="pill-btn pill-btn-active">Stopp</button>
-      <button id="btnShowNearbyStops" title="Hent og vis stopp i nærheten av Min posisjon" class="pill-btn">Vis stopp i nærheten</button>
-      <button id="btnOpenPos" title="Min posisjon" class="pill-btn">Min posisjon</button>
-      <button id="btnTestAlert" title="Test 5-min varsel" class="pill-btn">Test 5-min varsel</button>
+    <div class="topbar-left">
+      <svg class="title-blossom" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <ellipse cx="12" cy="5.8" rx="2.9" ry="4.6" fill="#fbcfe8"/>
+        <ellipse cx="12" cy="18.2" rx="2.9" ry="4.6" fill="#f9a8d4"/>
+        <ellipse cx="5.8" cy="12" rx="4.6" ry="2.9" fill="#5eead4"/>
+        <ellipse cx="18.2" cy="12" rx="4.6" ry="2.9" fill="#f0fdfa"/>
+        <ellipse cx="7.7" cy="7.7" rx="2.5" ry="4" transform="rotate(-45 7.7 7.7)" fill="#f0fdfa" opacity="0.9"/>
+        <ellipse cx="16.3" cy="16.3" rx="2.5" ry="4" transform="rotate(-45 16.3 16.3)" fill="#38bdf8" opacity="0.75"/>
+        <circle cx="12" cy="12" r="2.7" fill="#fde68a"/>
+      </svg>
+      <span class="app-title">Rosalina-KollektivApp</span>
+      <span id="sourceBadge" style="font-size:10px;padding:2px 8px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]">
+        Kobler til Entur…
+      </span>
+    </div>
+    <div class="topbar-right">
+      <button id="btnMapStyleToggle" type="button" title="Velg karttype" aria-expanded="false" aria-controls="mapStyleDropdown" class="icon-btn">🗺️</button>
+      <button id="btnOpenPos" type="button" title="Min posisjon" class="pill-btn">Min posisjon</button>
+      <button id="btnRefreshNow" type="button" title="Oppdater nå" class="icon-btn">↻</button>
+      <button id="btnTheme" type="button" title="Bytt lyst/mørkt kart" class="icon-btn">
+        <span id="iconMoon">🌙</span>
+        <span id="iconSun" class="hidden">☀️</span>
+      </button>
+      <button id="btnToggleSidebar" type="button" title="Vis/skjul kjøretøyliste" class="icon-btn">☰</button>
     </div>
   </header>
 
-  <!-- Toast & Alert Banner -->
+  <!-- Map Style Dropdown Menu -->
+  <div id="mapStyleDropdown" class="hidden" role="menu" aria-label="Karttype">
+    <button type="button" data-style="osm" class="style-btn map-style-option map-style-option-active" role="menuitem"><span>OSM</span><span class="style-check">✓</span></button>
+    <button type="button" data-style="gray" class="style-btn map-style-option" role="menuitem"><span>Gråtone</span><span class="style-check hidden">✓</span></button>
+    <button type="button" data-style="color" class="style-btn map-style-option" role="menuitem"><span>Farge</span><span class="style-check hidden">✓</span></button>
+    <button type="button" data-style="sat" class="style-btn map-style-option" role="menuitem"><span>Satellitt</span><span class="style-check hidden">✓</span></button>
+  </div>
+
+  <!-- Toast & Alert Banner (pointer-events: none when empty) -->
   <div id="alertBanner"></div>
 
-  <!-- Sidebar: Nearby Vehicles -->
-  <aside id="sidebar" class="teal-panel rounded-xl shadow-2xl flex flex-col overflow-hidden">
+  <!-- Sidebar: Nearby Vehicles (hidden by default) -->
+  <aside id="sidebar" class="hidden glass-panel rounded-2xl flex flex-col overflow-hidden">
     <div class="px-3 py-2 border-b border-teal-400/20 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-1.5">
         <h2 class="text-[12px] font-bold text-[#f0fdfa]">I nærheten</h2>
-        <span id="vehicleCount" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#04323b] text-[#ccfbf1] border border-[#0b5d70]">0</span>
+        <span id="vehicleCount" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]">0</span>
       </div>
-      <button id="btnCloseSidebar" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#04323b] hover:bg-[#084c5c] border border-[#0b5d70] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
+      <button id="btnCloseSidebar" type="button" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#053c47] hover:bg-[#084c5c] border border-[#0d6073] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
     </div>
 
     <div class="px-2.5 py-1.5 border-b border-teal-400/20 flex items-center gap-1 shrink-0">
-      <button data-filter="all" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4] transition">Alle</button>
-      <button data-filter="bus" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#04323b] text-[#ccfbf1] border border-[#0b5d70] hover:bg-[#084c5c] transition">Buss</button>
-      <button data-filter="train" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#04323b] text-[#ccfbf1] border border-[#0b5d70] hover:bg-[#084c5c] transition">Tog</button>
-      <button data-filter="ferry" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#04323b] text-[#ccfbf1] border border-[#0b5d70] hover:bg-[#084c5c] transition">Ferje</button>
+      <button type="button" data-filter="all" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4] transition">Alle</button>
+      <button type="button" data-filter="bus" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c] transition">Buss</button>
+      <button type="button" data-filter="train" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c] transition">Tog</button>
+      <button type="button" data-filter="ferry" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c] transition">Ferje</button>
     </div>
 
-    <div id="vehicleList" class="flex-1 overflow-y-auto slim-scroll p-2 space-y-1"></div>
+    <div id="vehicleList" class="flex-1 overflow-y-auto slim-scroll p-2 space-y-1.5"></div>
   </aside>
 
-  <!-- Position Management Panel ("Min posisjon") -->
-  <section id="posPanel" class="hidden teal-panel rounded-xl shadow-2xl p-3">
+  <!-- Position Management Panel ("Min posisjon", Hjem, Jobb) -->
+  <section id="posPanel" class="hidden glass-panel rounded-2xl p-3 slim-scroll">
     <div class="flex items-center justify-between mb-2">
       <h3 class="font-bold text-[12px] flex items-center gap-1.5 text-[#f0fdfa]">
         <span class="w-2 h-2 rounded-full bg-[#38bdf8]"></span>
         Min posisjon
       </h3>
-      <button id="btnClosePos" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#04323b] hover:bg-[#084c5c] border border-[#0b5d70] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
+      <button id="btnClosePos" type="button" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#053c47] hover:bg-[#084c5c] border border-[#0d6073] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
     </div>
 
-    <div class="p-2 rounded-lg bg-[#053c47]/80 border border-[#0b5d70] text-[10.5px] space-y-1 mb-2">
-      <div class="flex justify-between">
+    <div class="p-2 rounded-lg bg-[#053c47]/80 border border-[#0d6073] text-[10.5px] space-y-1 mb-2">
+      <div class="flex justify-between gap-2">
         <span class="text-[#ccfbf1]/80">Kilde</span>
-        <span id="posSourceText" class="font-bold text-[#f0fdfa]">Prestholsteigen 4</span>
+        <span id="posSourceText" class="font-bold text-[#f0fdfa] truncate">Prestholsteigen 4</span>
       </div>
       <div class="flex justify-between tabular-nums">
         <span class="text-[#ccfbf1]/80">Lat / Lng</span>
@@ -501,63 +606,101 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-1.5 mb-2">
-      <button id="btnUseGps" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#0b5d70] hover:bg-[#14b8a6] hover:text-[#032530] text-[#f0fdfa] border border-[#38bdf8]/40 transition">
-        Bruk GPS
-      </button>
-      <button id="btnCenterHome" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#04323b] hover:bg-[#084c5c] border border-[#0b5d70] text-[#ccfbf1] transition">
-        Sentrer på Prestholsteigen 4
-      </button>
-    </div>
-    <p id="gpsMsg" class="hidden text-[10px] px-2 py-1 rounded bg-[#04323b] border border-[#0b5d70] text-[#ccfbf1] mb-2"></p>
+    <button id="btnUseGps" type="button" class="w-full py-1.5 px-2.5 mb-2 rounded-lg font-bold text-[10.5px] bg-[#0d6073] hover:bg-[#14b8a6] hover:text-[#032530] text-[#f0fdfa] border border-[#38bdf8]/40 transition">
+      Bruk GPS
+    </button>
+    <p id="gpsMsg" class="hidden text-[10px] px-2 py-1 rounded bg-[#053c47] border border-[#0d6073] text-[#ccfbf1] mb-2"></p>
 
+    <!-- Manual "Min posisjon" coordinates -->
     <div class="border-t border-teal-400/20 pt-2">
-      <div class="text-[10.5px] font-bold mb-1.5 text-[#f0fdfa]">Rediger koordinater manuelt</div>
-      <div class="grid grid-cols-2 gap-1.5 mb-2">
+      <div class="text-[10.5px] font-bold mb-1.5 text-[#f0fdfa]">Rediger Min posisjon</div>
+      <div class="grid grid-cols-2 gap-1.5 mb-1.5">
         <label class="block">
-          <span class="text-[9.5px] text-[#ccfbf1]/80">Breddegrad (Lat)</span>
-          <input id="inputLat" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#04323b] text-[#f0fdfa] border border-[#0b5d70] focus:border-[#38bdf8] focus:outline-none" />
+          <span class="text-[9.5px] text-[#ccfbf1]/80">Lat</span>
+          <input id="inputLat" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
         </label>
         <label class="block">
-          <span class="text-[9.5px] text-[#ccfbf1]/80">Lengdegrad (Lng)</span>
-          <input id="inputLng" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#04323b] text-[#f0fdfa] border border-[#0b5d70] focus:border-[#38bdf8] focus:outline-none" />
+          <span class="text-[9.5px] text-[#ccfbf1]/80">Lng</span>
+          <input id="inputLng" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
         </label>
       </div>
-      <button id="btnSavePos" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#14b8a6] hover:bg-[#2dd4bf] text-[#032530] transition">
+      <button id="btnSavePos" type="button" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#14b8a6] hover:bg-[#2dd4bf] text-[#032530] transition">
         Oppdater posisjon
+      </button>
+    </div>
+
+    <!-- Hjem (3D hus) -->
+    <div class="border-t border-teal-400/20 pt-2 mt-2">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="text-[10.5px] font-bold text-[#f0fdfa]">🏠 Hjem (3D hus)</div>
+        <button id="btnUseHome" type="button" class="text-[9.5px] font-bold text-[#5eead4] hover:text-[#f0fdfa] hover:underline">Sentrer / Bruk</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 mb-1.5">
+        <label class="block">
+          <span class="text-[9.5px] text-[#ccfbf1]/80">Lat</span>
+          <input id="inputHomeLat" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+        </label>
+        <label class="block">
+          <span class="text-[9.5px] text-[#ccfbf1]/80">Lng</span>
+          <input id="inputHomeLng" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+        </label>
+      </div>
+      <button id="btnSaveHome" type="button" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#0d6073] hover:bg-[#14b8a6] hover:text-[#032530] text-[#f0fdfa] border border-[#38bdf8]/40 transition">
+        Lagre
+      </button>
+    </div>
+
+    <!-- Jobb (3D barnehage) -->
+    <div class="border-t border-teal-400/20 pt-2 mt-2">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="text-[10.5px] font-bold text-[#f0fdfa]">🏫 Jobb (3D barnehage)</div>
+        <button id="btnUseWork" type="button" class="text-[9.5px] font-bold text-[#38bdf8] hover:text-[#f0fdfa] hover:underline">Sentrer / Bruk</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 mb-1.5">
+        <label class="block">
+          <span class="text-[9.5px] text-[#ccfbf1]/80">Lat</span>
+          <input id="inputWorkLat" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+        </label>
+        <label class="block">
+          <span class="text-[9.5px] text-[#ccfbf1]/80">Lng</span>
+          <input id="inputWorkLng" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+        </label>
+      </div>
+      <button id="btnSaveWork" type="button" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#084c5c] hover:bg-[#38bdf8] hover:text-[#032530] text-[#f0fdfa] border border-[#38bdf8]/45 transition">
+        Lagre
       </button>
     </div>
   </section>
 
-  <!-- Alert Tracking Card (#trackCard) -->
-  <section id="trackCard" class="hidden teal-panel rounded-xl shadow-2xl p-3">
+  <!-- Live Tracking & Alert Card (hidden by default) -->
+  <section id="trackCard" class="hidden glass-panel rounded-2xl p-3">
     <div class="flex items-start justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <span id="trackBadge" class="px-2 py-0.5 rounded-lg text-white font-extrabold text-[11px] shrink-0"></span>
         <div class="min-w-0">
-          <div id="trackType" class="text-[9.5px] font-bold uppercase tracking-wider text-[#5eead4]"></div>
+          <div id="trackType" class="text-[9.5px] font-bold uppercase tracking-wider text-[#38bdf8]"></div>
           <h3 id="trackDest" class="font-bold text-[11.5px] truncate text-[#f0fdfa]"></h3>
           <div id="trackGps" class="text-[9.5px] text-[#ccfbf1]/75 mt-0.5 tabular-nums"></div>
         </div>
       </div>
-      <button id="btnCloseTrack" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#04323b] hover:bg-[#084c5c] border border-[#0b5d70] text-[#f0fdfa] text-sm leading-none shrink-0" title="Lukk panel">×</button>
+      <button id="btnCloseTrack" type="button" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#053c47] hover:bg-[#084c5c] border border-[#0d6073] text-[#f0fdfa] text-sm leading-none shrink-0" title="Lukk panel">×</button>
     </div>
 
     <div class="grid grid-cols-2 gap-1.5 mt-2">
-      <div class="rounded-lg bg-[#053c47]/80 border border-[#0b5d70] p-2">
+      <div class="rounded-lg bg-[#053c47]/80 border border-[#0d6073] p-2">
         <div class="text-[9.5px] text-[#ccfbf1]/80">Avstand</div>
         <div id="trackDist" class="text-[13px] font-extrabold tabular-nums text-[#f0fdfa]">–</div>
       </div>
-      <div class="rounded-lg bg-[#053c47]/80 border border-[#0b5d70] p-2">
+      <div class="rounded-lg bg-[#053c47]/80 border border-[#0d6073] p-2">
         <div id="trackEtaLabel" class="text-[9.5px] text-[#ccfbf1]/80 truncate">ETA</div>
         <div id="trackEta" class="text-[13px] font-extrabold tabular-nums text-[#2dd4bf]">–</div>
       </div>
     </div>
 
-    <div class="mt-2 p-2 rounded-lg bg-[#053c47]/80 border border-[#0b5d70]">
+    <div class="mt-2 p-2 rounded-lg bg-[#053c47]/80 border border-[#0d6073]">
       <div class="flex items-center justify-between text-[10.5px] mb-1">
         <span class="font-medium text-[#ccfbf1]">Varsle når ETA ≤</span>
-        <span class="font-extrabold text-[#38bdf8] tabular-nums"><span id="thresholdVal">5</span> min</span>
+        <span class="font-extrabold text-[#5eead4] tabular-nums"><span id="thresholdVal">5</span> min</span>
       </div>
       <input id="thresholdSlider" type="range" min="1" max="15" value="5" class="w-full accent-[#14b8a6] cursor-pointer" />
       <div class="flex justify-between text-[9px] text-[#ccfbf1]/70">
@@ -567,7 +710,7 @@
 
     <div class="mt-2 flex items-center justify-between gap-2 text-[10px]">
       <span id="trackStatus" class="font-semibold text-[#2dd4bf]">Overvåker varsel…</span>
-      <button id="btnRequestNotif" class="font-semibold text-[#38bdf8] hover:text-[#5eead4] hover:underline">Tillat nettleservarsel</button>
+      <button id="btnRequestNotif" type="button" class="font-semibold text-[#38bdf8] hover:text-[#5eead4] hover:underline">Tillat nettleservarsel</button>
     </div>
   </section>
 
@@ -578,65 +721,63 @@
       // =========================================================
       // 0. PROGRESSIVE WEB APP (INLINE MANIFEST, ICON & SW)
       // =========================================================
-      (function setupPWA() {
-        try {
-          const iconSvg =
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">' +
-            '  <rect width="192" height="192" rx="44" fill="#053c47"/>' +
-            '  <circle cx="96" cy="96" r="70" fill="none" stroke="#14b8a6" stroke-width="6" opacity="0.35"/>' +
-            '  <circle cx="96" cy="96" r="46" fill="none" stroke="#38bdf8" stroke-width="6" opacity="0.65"/>' +
-            '  <circle cx="96" cy="96" r="22" fill="#2dd4bf"/>' +
-            '  <circle cx="96" cy="96" r="9" fill="#032530"/>' +
-            '  <path d="M96 26 L96 96 L146 60" stroke="#5eead4" stroke-width="6" stroke-linecap="round" fill="none"/>' +
-            '</svg>';
-          const iconUrl = URL.createObjectURL(new Blob([iconSvg], { type: 'image/svg+xml' }));
-          const appleIcon = document.getElementById('appleTouchIcon');
-          if (appleIcon) appleIcon.href = iconUrl;
+      try {
+        const iconSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">' +
+          '  <rect width="192" height="192" rx="44" fill="#053c47"/>' +
+          '  <circle cx="96" cy="96" r="70" fill="none" stroke="#14b8a6" stroke-width="6" opacity="0.35"/>' +
+          '  <circle cx="96" cy="96" r="46" fill="none" stroke="#38bdf8" stroke-width="6" opacity="0.65"/>' +
+          '  <circle cx="96" cy="96" r="22" fill="#2dd4bf"/>' +
+          '  <circle cx="96" cy="96" r="9" fill="#032530"/>' +
+          '  <path d="M96 26 L96 96 L146 60" stroke="#5eead4" stroke-width="6" stroke-linecap="round" fill="none"/>' +
+          '</svg>';
+        const iconUrl = URL.createObjectURL(new Blob([iconSvg], { type: 'image/svg+xml' }));
+        const appleIcon = document.getElementById('appleTouchIcon');
+        if (appleIcon) appleIcon.href = iconUrl;
 
-          const manifest = {
-            name: 'Rosalina-KollektivApp',
-            short_name: 'KollektivApp',
-            description: 'Sanntids kollektivradar for Sandnes, Stavanger & Ryfylke',
-            start_url: '.',
-            display: 'standalone',
-            background_color: '#032530',
-            theme_color: '#053c47',
-            icons: [
-              { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-              { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
-            ]
-          };
-          const manifestUrl = URL.createObjectURL(
-            new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' })
-          );
-          const manifestLink = document.getElementById('pwaManifest');
-          if (manifestLink) manifestLink.href = manifestUrl;
+        const manifest = {
+          name: 'Rosalina-KollektivApp',
+          short_name: 'KollektivApp',
+          description: 'Sanntids kollektivradar for Sandnes, Stavanger & Ryfylke',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#032530',
+          theme_color: '#053c47',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const manifestUrl = URL.createObjectURL(
+          new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' })
+        );
+        const manifestLink = document.getElementById('pwaManifest');
+        if (manifestLink) manifestLink.href = manifestUrl;
 
-          if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            const swCode = [
-              "const CACHE_NAME = 'rosalina-kollektiv-v1';",
-              "self.addEventListener('install', (e) => { self.skipWaiting(); });",
-              "self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });",
-              "self.addEventListener('fetch', (e) => {",
-              "  const url = e.request.url || '';",
-              "  if (url.includes('api.entur.io') || e.request.method !== 'GET') return;",
-              "  e.respondWith(",
-              "    caches.open(CACHE_NAME).then((cache) =>",
-              "      fetch(e.request).then((res) => {",
-              "        if (res && res.ok) cache.put(e.request, res.clone());",
-              "        return res;",
-              "      }).catch(() => cache.match(e.request))",
-              "    )",
-              "  );",
-              "});"
-            ].join('\n');
-            const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'text/javascript' }));
-            navigator.serviceWorker.register(swUrl).catch(() => {});
-          }
-        } catch (err) {
-          console.warn('PWA setup skipped:', err);
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          const swCode = [
+            "const CACHE_NAME = 'rosalina-kollektiv-v3';",
+            "self.addEventListener('install', () => { self.skipWaiting(); });",
+            "self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });",
+            "self.addEventListener('fetch', (e) => {",
+            "  const url = e.request.url || '';",
+            "  if (url.includes('api.entur.io') || e.request.method !== 'GET') return;",
+            "  e.respondWith(",
+            "    caches.open(CACHE_NAME).then((cache) =>",
+            "      fetch(e.request).then((res) => {",
+            "        if (res && res.ok) cache.put(e.request, res.clone());",
+            "        return res;",
+            "      }).catch(() => cache.match(e.request))",
+            "    )",
+            "  );",
+            "});"
+          ].join('\n');
+          const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'text/javascript' }));
+          navigator.serviceWorker.register(swUrl).catch(() => {});
         }
-      })();
+      } catch (err) {
+        console.warn('PWA setup skipped:', err);
+      }
 
       if (typeof L === 'undefined') {
         const fb = document.getElementById('mapFallback');
@@ -650,13 +791,14 @@
       const topbarEl = document.getElementById('topbar');
       function updateTopbarHeight() {
         if (!topbarEl) return;
-        const h = Math.ceil(topbarEl.getBoundingClientRect().height || topbarEl.offsetHeight || 78);
+        const h = Math.ceil(topbarEl.getBoundingClientRect().height || topbarEl.offsetHeight || 58);
         document.documentElement.style.setProperty('--topbar-h', h + 'px');
       }
       updateTopbarHeight();
-      document.addEventListener('DOMContentLoaded', updateTopbarHeight);
-      window.addEventListener('load', updateTopbarHeight);
-      setTimeout(updateTopbarHeight, 200);
+      window.addEventListener('load', () => {
+        updateTopbarHeight();
+        map.invalidateSize();
+      });
       if (typeof ResizeObserver !== 'undefined' && topbarEl) {
         new ResizeObserver(updateTopbarHeight).observe(topbarEl);
       }
@@ -666,13 +808,15 @@
       // =========================================================
       const POS_KEY = 'rosalina_user_pos_v1';
       const HOUSE_KEY = 'rosalina_house_pos_v1';
+      const WORK_KEY = 'kollektivradar_work_pos_v1';
       const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
       const ENTUR_DATASETS = ['KOL', 'GOA'];
       const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
       const ENTUR_GEOCODER_REVERSE_URL = 'https://api.entur.io/geocoder/v1/reverse';
       const ENTUR_CLIENT_NAME = 'italo-kollektivradar-sandnes';
       const DEFAULT_HOUSE = { lat: 58.8644315, lng: 5.7174614, name: 'Prestholsteigen 4' };
-      const INITIAL_ZOOM = 17;
+      const DEFAULT_WORK = { lat: 58.9021972, lng: 5.7031757, name: 'Jobb (Barnehage)' };
+      const INITIAL_ZOOM = 15;
 
       const TYPE_META = {
         bus:   { label: 'Buss',  icon: '🚌', color: '#14b8a6', badgeBg: 'bg-teal-500', speedKmh: 38 },
@@ -705,6 +849,14 @@
         );
       }
 
+      function formatShortClock(ms) {
+        const d = new Date(ms);
+        return (
+          String(d.getHours()).padStart(2, '0') + ':' +
+          String(d.getMinutes()).padStart(2, '0')
+        );
+      }
+
       function formatGpsAge(ts) {
         if (!ts) return 'Ukjent tidspunkt';
         const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
@@ -715,6 +867,7 @@
       }
 
       const housePos = loadCoords(HOUSE_KEY, DEFAULT_HOUSE);
+      const workPos = loadCoords(WORK_KEY, DEFAULT_WORK);
       const initialUserPos = loadCoords(POS_KEY, {
         lat: housePos.lat,
         lng: housePos.lng,
@@ -723,6 +876,7 @@
 
       const state = {
         housePos,
+        workPos,
         userPos: initialUserPos,
         mapStyle: 'osm',
         darkMode: false,
@@ -738,7 +892,7 @@
       let enturPollTimer = null;
 
       // =========================================================
-      // 3. FALLBACK STOPS & CACHE
+      // 3. DEFAULT STOPS & LOCAL SIMULATION VEHICLES
       // =========================================================
       const DEFAULT_STOPS = [
         { id: 'st-prestholsteigen', name: 'Prestholsteigen', type: 'bus', lat: 58.8648, lng: 5.7168 },
@@ -756,9 +910,6 @@
       const stopPlaceIdCache = new Map();
       let lastStopFetchKey = '';
 
-      // =========================================================
-      // 4. SIMULATED VEHICLES (FALLBACK)
-      // =========================================================
       function interpolateRoute(route, t) {
         if (!route || route.length === 0) return { lat: state.housePos.lat, lng: state.housePos.lng };
         if (route.length === 1) return { lat: route[0][0], lng: route[0][1] };
@@ -826,7 +977,7 @@
       }
 
       // =========================================================
-      // 5. MAP INITIALIZATION (LEAFLET 1.9.4)
+      // 4. LEAFLET MAP & TILE LAYERS
       // =========================================================
       const map = L.map('map', {
         center: [state.housePos.lat, state.housePos.lng],
@@ -856,7 +1007,11 @@
       function syncStyleButtons() {
         document.querySelectorAll('.style-btn').forEach(btn => {
           const active = btn.getAttribute('data-style') === state.mapStyle;
-          btn.className = active ? 'style-btn pill-btn pill-btn-active' : 'style-btn pill-btn';
+          btn.className = active
+            ? 'style-btn map-style-option map-style-option-active'
+            : 'style-btn map-style-option';
+          const check = btn.querySelector('.style-check');
+          if (check) check.classList.toggle('hidden', !active);
         });
       }
 
@@ -887,8 +1042,9 @@
       setMapStyle('osm');
       map.on('zoomend', updateStopTooltipVisibility);
 
+      // Force Leaflet to measure container immediately and after layout settles
       map.invalidateSize();
-      setTimeout(() => map.invalidateSize(), 200);
+      setTimeout(() => map.invalidateSize(), 250);
       setTimeout(() => map.invalidateSize(), 800);
       window.addEventListener('resize', () => {
         updateTopbarHeight();
@@ -901,10 +1057,10 @@
       const vehicleMarkers = new Map();
 
       // =========================================================
-      // 6. DRAGGABLE 3D HOUSE & DRAGGABLE "MIN POSISJON" MARKER
+      // 5. NON-DRAGGABLE 3D HOME & WORK + DRAGGABLE "MIN POSISJON"
       // =========================================================
       const houseSvg =
-        '<div class="house-3d-wrap" aria-label="Prestholsteigen 4">' +
+        '<div class="house-3d-wrap" aria-label="Hjem">' +
         '<svg width="46" height="48" viewBox="0 0 42 44" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '  <ellipse cx="21" cy="39" rx="14" ry="4" fill="rgba(15,23,42,0.28)" />' +
         '  <polygon points="8,21 21,28 21,39 8,32" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8"/>' +
@@ -920,7 +1076,7 @@
         '</div>';
 
       const houseMarker = L.marker([state.housePos.lat, state.housePos.lng], {
-        draggable: true,
+        draggable: false,
         zIndexOffset: 600,
         icon: L.divIcon({
           className: '',
@@ -930,7 +1086,7 @@
         }),
       }).addTo(map);
 
-      houseMarker.bindTooltip(state.housePos.name, {
+      houseMarker.bindTooltip('Hjem', {
         permanent: true,
         direction: 'top',
         offset: [0, -38],
@@ -940,9 +1096,9 @@
       function buildHousePopupHtml() {
         return (
           '<div style="font-size:12px;line-height:1.45;min-width:190px;color:#f0fdfa;">' +
-          '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">🏠 ' + state.housePos.name + '</div>' +
-          '<div style="color:#ccfbf1;opacity:0.8;margin-bottom:8px;">4313 Sandnes • ' +
-          state.housePos.lat.toFixed(7) + ', ' + state.housePos.lng.toFixed(7) + '</div>' +
+          '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">🏠 Hjem</div>' +
+          '<div style="color:#ccfbf1;opacity:0.85;margin-bottom:8px;">' + state.housePos.name + '<br/>' +
+          state.housePos.lat.toFixed(6) + ', ' + state.housePos.lng.toFixed(6) + '</div>' +
           '<button id="btnHouseSetUser" style="width:100%;padding:6px 10px;border:none;border-radius:8px;background:#14b8a6;color:#032530;font-weight:700;cursor:pointer;">Sett som min posisjon</button>' +
           '</div>'
         );
@@ -958,15 +1114,67 @@
           };
         }
       });
-      houseMarker.on('dragend', function () {
-        const ll = houseMarker.getLatLng();
-        state.housePos = { lat: ll.lat, lng: ll.lng, name: 'Prestholsteigen 4' };
-        saveCoords(HOUSE_KEY, state.housePos);
-        houseMarker.setPopupContent(buildHousePopupHtml());
-        showToast('Hus flyttet', 'Ny plassering lagret.', 'info');
+
+      // 3D Isometric Kindergarten Building Icon ("Jobb (Barnehage)")
+      const kindergartenSvg =
+        '<div class="house-3d-wrap" aria-label="Jobb (Barnehage)">' +
+        '<svg width="48" height="50" viewBox="0 0 46 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '  <ellipse cx="23" cy="42" rx="16" ry="4.5" fill="rgba(15,23,42,0.3)" />' +
+        '  <polygon points="8,24 23,31 23,42 8,35" fill="#fef08a" stroke="#eab308" stroke-width="0.8"/>' +
+        '  <polygon points="38,24 23,31 23,42 38,35" fill="#fde047" stroke="#ca8a04" stroke-width="0.8"/>' +
+        '  <polygon points="23,11 5,23 23,31" fill="#fb923c" stroke="#c2410c" stroke-width="0.8"/>' +
+        '  <polygon points="23,11 41,23 23,31" fill="#14b8a6" stroke="#0f766e" stroke-width="0.8"/>' +
+        '  <line x1="23" y1="11" x2="23" y2="3" stroke="#f8fafc" stroke-width="1.4" stroke-linecap="round"/>' +
+        '  <polygon points="23,3.5 31,5.8 23,8.5" fill="#f43f5e" stroke="#be123c" stroke-width="0.6"/>' +
+        '  <polygon points="13.5,30.5 17.5,32.5 17.5,39.5 13.5,37.5" fill="#38bdf8" stroke="#0284c7" stroke-width="0.7"/>' +
+        '  <polygon points="26,31.2 30,29.2 30,32.8 26,34.8" fill="#a855f7" stroke="#7e22ce" stroke-width="0.6"/>' +
+        '  <polygon points="32,28.2 36,26.2 36,29.8 32,31.8" fill="#fb7185" stroke="#e11d48" stroke-width="0.6"/>' +
+        '  <rect x="6" y="37" width="4.5" height="4" rx="0.8" fill="#38bdf8" stroke="#0284c7" stroke-width="0.5"/>' +
+        '  <rect x="10.2" y="38.2" width="3.8" height="3.5" rx="0.7" fill="#f43f5e" stroke="#be123c" stroke-width="0.5"/>' +
+        '</svg>' +
+        '</div>';
+
+      const workMarker = L.marker([state.workPos.lat, state.workPos.lng], {
+        draggable: false,
+        zIndexOffset: 600,
+        icon: L.divIcon({
+          className: '',
+          html: kindergartenSvg,
+          iconSize: [48, 50],
+          iconAnchor: [24, 44],
+        }),
+      }).addTo(map);
+
+      workMarker.bindTooltip('Jobb', {
+        permanent: true,
+        direction: 'top',
+        offset: [0, -40],
+        className: 'house-label',
       });
 
-      // Draggable blue "Min posisjon" marker (always on top of the house)
+      function buildWorkPopupHtml() {
+        return (
+          '<div style="font-size:12px;line-height:1.45;min-width:190px;color:#f0fdfa;">' +
+          '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">🏫 Jobb</div>' +
+          '<div style="color:#ccfbf1;opacity:0.85;margin-bottom:8px;">' + state.workPos.name + '<br/>' +
+          state.workPos.lat.toFixed(6) + ', ' + state.workPos.lng.toFixed(6) + '</div>' +
+          '<button id="btnWorkSetUser" style="width:100%;padding:6px 10px;border:none;border-radius:8px;background:#38bdf8;color:#032530;font-weight:700;cursor:pointer;">Sett som min posisjon</button>' +
+          '</div>'
+        );
+      }
+
+      workMarker.bindPopup(buildWorkPopupHtml());
+      workMarker.on('popupopen', function () {
+        const b = document.getElementById('btnWorkSetUser');
+        if (b) {
+          b.onclick = function () {
+            updateUserPos(state.workPos.lat, state.workPos.lng, state.workPos.name);
+            workMarker.closePopup();
+          };
+        }
+      });
+
+      // Draggable blue "Min posisjon" marker (always on top)
       const userMarker = L.marker([state.userPos.lat, state.userPos.lng], {
         draggable: true,
         autoPan: true,
@@ -989,7 +1197,6 @@
         );
       }
 
-      // Non-interactive permanent tooltip BELOW the marker so it never collides with the house label above
       userMarker.bindTooltip('Min posisjon', {
         permanent: true,
         direction: 'bottom',
@@ -1029,10 +1236,18 @@
         const liveEl = document.getElementById('posLiveText');
         const latInput = document.getElementById('inputLat');
         const lngInput = document.getElementById('inputLng');
+        const homeLatInput = document.getElementById('inputHomeLat');
+        const homeLngInput = document.getElementById('inputHomeLng');
+        const workLatInput = document.getElementById('inputWorkLat');
+        const workLngInput = document.getElementById('inputWorkLng');
         if (sourceEl) sourceEl.textContent = state.userPos.source;
         if (liveEl) liveEl.textContent = state.userPos.lat.toFixed(5) + ', ' + state.userPos.lng.toFixed(5);
         if (latInput) latInput.value = state.userPos.lat.toFixed(6);
         if (lngInput) lngInput.value = state.userPos.lng.toFixed(6);
+        if (homeLatInput) homeLatInput.value = state.housePos.lat.toFixed(6);
+        if (homeLngInput) homeLngInput.value = state.housePos.lng.toFixed(6);
+        if (workLatInput) workLatInput.value = state.workPos.lat.toFixed(6);
+        if (workLngInput) workLngInput.value = state.workPos.lng.toFixed(6);
       }
 
       function updateUserPos(lat, lng, source) {
@@ -1047,7 +1262,7 @@
       }
 
       // =========================================================
-      // 7. DISTANCE, ETA & ALERTS
+      // 6. DISTANCE, ETA, TOASTS & ALERTS
       // =========================================================
       function haversineKm(lat1, lng1, lat2, lng2) {
         const R = 6371;
@@ -1128,6 +1343,7 @@
 
       function showToast(title, body, variant) {
         const container = document.getElementById('alertBanner');
+        if (!container) return;
         const el = document.createElement('div');
         const isAlert = variant === 'alert';
         el.className =
@@ -1139,7 +1355,7 @@
           '<div class="text-xs font-extrabold">' + title + '</div>' +
           '<div class="text-xs opacity-90 mt-0.5">' + body + '</div>' +
           '</div>' +
-          '<button class="text-white/80 hover:text-white text-lg leading-none px-1 shrink-0" aria-label="Lukk">×</button>';
+          '<button type="button" class="text-white/80 hover:text-white text-lg leading-none px-1 shrink-0" aria-label="Lukk">×</button>';
         el.querySelector('button').onclick = () => el.remove();
         container.appendChild(el);
         setTimeout(() => { if (el.parentNode) el.remove(); }, isAlert ? 9000 : 4000);
@@ -1180,20 +1396,20 @@
       }
 
       // =========================================================
-      // 8. ENTUR SIRI-VM & GRAPHQL (ALWAYS ON, 35s POLLING)
+      // 7. ENTUR SIRI-VM & GRAPHQL (ALWAYS ON, 35s POLLING)
       // =========================================================
       function updateSourceBadge(mode) {
         const badge = document.getElementById('sourceBadge');
         if (!badge) return;
         state.dataSource = mode;
         badge.style.fontSize = '10px';
-        badge.style.padding = '2px 7px';
+        badge.style.padding = '2px 8px';
         if (mode === 'entur') {
           badge.textContent = 'Entur sanntid';
           badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#14b8a6] text-[#032530] border border-[#5eead4]';
         } else {
           badge.textContent = 'Lokal reserve';
-          badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/70 text-amber-200 border border-amber-500/50';
+          badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/75 text-amber-200 border border-amber-500/50';
         }
       }
 
@@ -1206,7 +1422,7 @@
 
       function siriText(val) {
         if (val == null) return '';
-        if (typeof val === 'string' || typeof val === 'number') return String(val);
+        if (typeof val === 'string' || typeof val === 'number') return String(val).trim();
         if (Array.isArray(val)) {
           for (let i = 0; i < val.length; i++) {
             const text = siriText(val[i]);
@@ -1264,7 +1480,6 @@
             });
           } catch (err) {
             clearTimeout(timeout);
-            console.warn('Line code lookup failed:', err);
           }
         }
       }
@@ -1300,12 +1515,7 @@
         try {
           const results = await Promise.allSettled(ENTUR_DATASETS.map(fetchEnturDataset));
           const succeeded = results.filter(r => r.status === 'fulfilled');
-          if (succeeded.length === 0) {
-            results.forEach((r, i) => {
-              if (r.status === 'rejected') console.error('Entur VM failed for', ENTUR_DATASETS[i], r.reason);
-            });
-            throw new Error('Ingen datasett svarte fra Entur');
-          }
+          if (succeeded.length === 0) throw new Error('Ingen datasett svarte fra Entur');
 
           const activities = succeeded.reduce((acc, r) => acc.concat(r.value), []);
           const lineRefs = activities
@@ -1320,13 +1530,22 @@
               if (!loc || loc.Latitude == null || loc.Longitude == null) return null;
 
               const lineRef = siriText(mvj.LineRef);
+              const lineRefUpper = lineRef.toUpperCase();
               const mode = (Array.isArray(mvj.VehicleMode)
                 ? mvj.VehicleMode.map(siriText).join(' ')
                 : siriText(mvj.VehicleMode)).toLowerCase();
 
               let type = 'bus';
-              if (mode.includes('rail') || lineRef.includes('VYG') || lineRef.includes('GOA')) type = 'train';
-              else if (mode.includes('water') || mode.includes('ferry')) type = 'ferry';
+              if (
+                mode.includes('rail') ||
+                lineRefUpper.includes('VYG') ||
+                lineRefUpper.includes('GOA') ||
+                lineRefUpper.includes('SJN')
+              ) {
+                type = 'train';
+              } else if (mode.includes('water') || mode.includes('ferry')) {
+                type = 'ferry';
+              }
 
               const recordedRaw = siriText(act.RecordedAtTime);
               const recordedMs = recordedRaw ? Date.parse(recordedRaw) : Date.now();
@@ -1347,7 +1566,11 @@
                 'Ukjent';
 
               const onwardRaw = mvj.OnwardCalls && mvj.OnwardCalls.OnwardCall;
-              const firstOnward = Array.isArray(onwardRaw) ? onwardRaw[0] : onwardRaw;
+              const onwardList = Array.isArray(onwardRaw) ? onwardRaw : (onwardRaw ? [onwardRaw] : []);
+              const firstOnward = onwardList[0] || null;
+              const lastOnward = onwardList.length > 0 ? onwardList[onwardList.length - 1] : null;
+              const lastOnwardStopName = lastOnward ? siriText(lastOnward.StopPointName) : '';
+
               const nextCall = firstOnward || mvj.MonitoredCall || null;
               const nextStop = nextCall ? siriText(nextCall.StopPointName) : '';
               const nextStopTimeStr = nextCall
@@ -1360,11 +1583,20 @@
                 : '';
               const nextStopTimeMs = nextStopTimeStr ? Date.parse(nextStopTimeStr) : null;
 
+              const dest =
+                siriText(mvj.DestinationName) ||
+                siriText(mvj.DirectionName) ||
+                siriText(lastOnwardStopName) ||
+                siriText(mvj.PublishedLineName) ||
+                (type === 'train'
+                  ? (lineRefUpper.includes('GOA') ? 'Sørtoget / Jærbanen' : 'Jærbanen')
+                  : 'Ukjent destinasjon');
+
               return {
                 id: vehicleId,
                 type,
                 line,
-                dest: siriText(mvj.DestinationName) || publishedName || 'Ukjent destinasjon',
+                dest,
                 nextStop,
                 nextStopTimeMs: (nextStopTimeMs && !isNaN(nextStopTimeMs)) ? nextStopTimeMs : null,
                 lat: Number(loc.Latitude),
@@ -1385,7 +1617,6 @@
             showToast('Entur oppdatert', parsed.length + ' kjøretøy hentet i sanntid.', 'info');
           }
         } catch (err) {
-          console.error('Entur VM fetch failed:', err);
           if (state.dataSource === 'entur') {
             state.vehicles = createInitialVehicles();
           }
@@ -1397,6 +1628,33 @@
         }
       }
 
+      function normalizeTransportModes(raw) {
+        if (Array.isArray(raw)) return raw.map(m => String(m).toLowerCase());
+        if (typeof raw === 'string' && raw.trim()) return [raw.trim().toLowerCase()];
+        return [];
+      }
+
+      function parseStopPlaceNode(p) {
+        if (!p || !p.id || p.latitude == null || p.longitude == null) return null;
+        const modes = normalizeTransportModes(p.transportMode);
+        let type = 'bus';
+        if (modes.includes('rail')) type = 'train';
+        else if (modes.includes('water') || modes.includes('ferry')) type = 'ferry';
+
+        const cleanId = String(p.id).trim();
+        const cleanName = String(p.name || 'Ukjent stopp').trim();
+        if (cleanId.startsWith('NSR:StopPlace:')) {
+          stopPlaceIdCache.set(cleanId, cleanId);
+        }
+        return {
+          id: cleanId,
+          name: cleanName,
+          type,
+          lat: Number(p.latitude),
+          lng: Number(p.longitude),
+        };
+      }
+
       async function fetchNearbyEnturStops(force, showFeedback) {
         const lat = state.userPos.lat;
         const lng = state.userPos.lng;
@@ -1405,9 +1663,19 @@
         lastStopFetchKey = key;
 
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 6000);
+        const timeout = setTimeout(() => controller.abort(), 7000);
 
         try {
+          const query =
+            'query($lat: Float!, $lon: Float!) {' +
+            '  allStops: nearest(latitude: $lat, longitude: $lon, maximumDistance: 3500, filterByPlaceTypes: [stopPlace], first: 25) {' +
+            '    edges { node { place { ... on StopPlace { id name latitude longitude transportMode } } } }' +
+            '  }' +
+            '  railStops: nearest(latitude: $lat, longitude: $lon, maximumDistance: 5000, filterByPlaceTypes: [stopPlace], filterByModes: [rail], first: 10) {' +
+            '    edges { node { place { ... on StopPlace { id name latitude longitude transportMode } } } }' +
+            '  }' +
+            '}';
+
           const res = await fetch(ENTUR_GRAPHQL_URL, {
             method: 'POST',
             headers: {
@@ -1415,82 +1683,52 @@
               'Content-Type': 'application/json',
               'Accept': 'application/json'
             },
-            body: JSON.stringify({
-              query:
-                'query($lat: Float!, $lon: Float!) {' +
-                '  nearest(latitude: $lat, longitude: $lon, maximumDistance: 1500, filterByPlaceTypes: [stopPlace], first: 10) {' +
-                '    edges {' +
-                '      node {' +
-                '        place {' +
-                '          ... on StopPlace { id name latitude longitude transportMode }' +
-                '        }' +
-                '      }' +
-                '    }' +
-                '  }' +
-                '}',
-              variables: { lat, lon: lng }
-            }),
+            body: JSON.stringify({ query, variables: { lat, lon: lng } }),
             signal: controller.signal
           });
           clearTimeout(timeout);
           if (!res.ok) throw new Error('HTTP ' + res.status);
 
           const json = await res.json();
-          const edges = (json && json.data && json.data.nearest && json.data.nearest.edges) || [];
+          const allEdges = (json && json.data && json.data.allStops && json.data.allStops.edges) || [];
+          const railEdges = (json && json.data && json.data.railStops && json.data.railStops.edges) || [];
 
-          const freshStops = [];
-          edges.forEach(edge => {
-            const p = edge && edge.node && edge.node.place;
-            if (!p || !p.id || p.latitude == null || p.longitude == null) return;
-
-            const modes = (p.transportMode || []).map(m => String(m).toLowerCase());
-            let type = 'bus';
-            if (modes.includes('rail')) type = 'train';
-            else if (modes.includes('water') || modes.includes('ferry')) type = 'ferry';
-
-            freshStops.push({
-              id: p.id,
-              name: p.name || 'Ukjent stopp',
-              type,
-              lat: Number(p.latitude),
-              lng: Number(p.longitude)
-            });
-            stopPlaceIdCache.set(p.id, p.id);
+          const mergedById = new Map();
+          allEdges.forEach(edge => {
+            const stop = parseStopPlaceNode(edge && edge.node && edge.node.place);
+            if (stop) mergedById.set(stop.id, stop);
+          });
+          railEdges.forEach(edge => {
+            const stop = parseStopPlaceNode(edge && edge.node && edge.node.place);
+            if (stop) {
+              stop.type = 'train';
+              mergedById.set(stop.id, stop);
+            }
           });
 
+          const freshStops = Array.from(mergedById.values());
           if (freshStops.length > 0) {
             transitStops = freshStops;
             state.showStops = true;
-            const toggleBtn = document.getElementById('btnToggleStops');
-            if (toggleBtn) toggleBtn.className = 'pill-btn pill-btn-active';
-            stopMarkers.clear();
-            stopLayer.clearLayers();
             renderStops();
             if (showFeedback) {
+              const railCount = freshStops.filter(s => s.type === 'train').length;
               const bounds = L.latLngBounds(
-                freshStops.map(s => [s.lat, s.lng]).concat([[lat, lng]])
+                freshStops.slice(0, 12).map(s => [s.lat, s.lng]).concat([[lat, lng]])
               );
               map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16 });
-              showToast('Stopp i nærheten', 'Viser de ' + freshStops.length + ' nærmeste stoppene ved Min posisjon.', 'info');
+              showToast(
+                'Stopp oppdatert',
+                'Viser ' + freshStops.length + ' stopp (' + railCount + ' togstasjoner) nær Min posisjon.',
+                'info'
+              );
             }
-          } else if (showFeedback) {
-            showToast('Ingen stopp funnet', 'Fant ingen stoppesteder innenfor 1,5 km fra Min posisjon.', 'info');
           }
         } catch (err) {
           clearTimeout(timeout);
-          console.error('Entur nearest stops fetch failed:', err);
-          if (showFeedback) {
-            showToast('Kunne ikke hente stopp', 'Sjekk tilkoblingen til Entur og prøv igjen.', 'info');
-          }
+          // Silently fall back to default stops
+          renderStops();
         }
-      }
-
-      function formatShortClock(ms) {
-        const d = new Date(ms);
-        return (
-          String(d.getHours()).padStart(2, '0') + ':' +
-          String(d.getMinutes()).padStart(2, '0')
-        );
       }
 
       function computeVehicleEtasForStop(stop, limit) {
@@ -1516,6 +1754,10 @@
       }
 
       async function resolveStopPlaceId(stop) {
+        if (stop && typeof stop.id === 'string' && stop.id.startsWith('NSR:StopPlace:')) {
+          stopPlaceIdCache.set(stop.id, stop.id);
+          return stop.id;
+        }
         if (stopPlaceIdCache.has(stop.id)) return stopPlaceIdCache.get(stop.id);
         const url =
           ENTUR_GEOCODER_REVERSE_URL +
@@ -1544,7 +1786,6 @@
           }
         } catch (err) {
           clearTimeout(timeout);
-          console.warn('Geocoder reverse failed:', err);
         }
         return null;
       }
@@ -1601,7 +1842,7 @@
             else if (modeStr.includes('bus') || modeStr.includes('coach')) type = 'bus';
             return {
               line: (lineInfo && lineInfo.publicCode) || '?',
-              dest: (call.destinationDisplay && call.destinationDisplay.frontText) || 'Ukjent',
+              dest: (call.destinationDisplay && call.destinationDisplay.frontText) || (type === 'train' ? 'Jærbanen' : 'Ukjent'),
               type,
               etaMin,
               timeMs,
@@ -1610,13 +1851,12 @@
           });
         } catch (err) {
           clearTimeout(timeout);
-          console.warn('Stop departures fetch failed:', err);
           return null;
         }
       }
 
       // =========================================================
-      // 9. RENDERING
+      // 8. RENDERING (STOPS, VEHICLES, LIST, TRACK CARD)
       // =========================================================
       function buildStopPopupHtml(stop, distKm, arrivals, sourceLabel, loading) {
         const meta = TYPE_META[stop.type];
@@ -1641,10 +1881,10 @@
               ? '<span title="Sanntid" style="display:inline-block;width:6px;height:6px;border-radius:999px;background:#2dd4bf;margin-right:3px;vertical-align:middle;"></span>'
               : '';
             return (
-              '<div class="stop-dep-row" data-dep-idx="' + idx + '" title="Trykk for å sette varsel på denne avgangen" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:' + (isNext ? '5px 6px' : '4px 5px') + ';border-radius:8px;' +
+              '<div class="stop-dep-row" data-dep-idx="' + idx + '" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:' + (isNext ? '5px 6px' : '4px 5px') + ';border-radius:8px;' +
               (isWatched
-                ? 'background:#0b5d70;border:1px solid #5eead4;margin-bottom:4px;'
-                : (isNext ? 'background:#04323b;border:1px solid #14b8a6;margin-bottom:4px;' : 'border-bottom:1px solid rgba(56,189,248,0.16);')) + '">' +
+                ? 'background:#0d6073;border:1px solid #5eead4;margin-bottom:4px;'
+                : (isNext ? 'background:#032530;border:1px solid #14b8a6;margin-bottom:4px;' : 'border-bottom:1px solid rgba(56,189,248,0.16);')) + '">' +
               '<div style="display:flex;align-items:center;gap:5px;min-width:0;">' +
               '<span style="display:inline-block;padding:1px 5px;border-radius:4px;background:' + am.color + ';color:#fff;font-weight:800;font-size:10px;white-space:nowrap;">' + a.line + '</span>' +
               '<span style="font-size:11px;font-weight:' + (isNext ? '700' : '500') + ';color:#f0fdfa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;">' + a.dest + '</span>' +
@@ -1654,13 +1894,13 @@
               '<div style="font-weight:' + (isNext ? '800' : '700') + ';font-size:' + (isNext ? '11px' : '10.5px') + ';color:' + (isNext ? '#5eead4' : '#ccfbf1') + ';">' + dot + etaText + '</div>' +
               '<div style="font-size:9px;color:#ccfbf1;opacity:0.75;">' + timeText + '</div>' +
               '</div>' +
-              '<button type="button" data-dep-idx="' + idx + '" style="padding:2px 6px;border-radius:999px;border:1px solid ' + (isWatched ? '#5eead4' : '#14b8a6') + ';background:' + (isWatched ? '#053c47' : '#14b8a6') + ';color:' + (isWatched ? '#5eead4' : '#032530') + ';font-size:9.5px;font-weight:700;cursor:pointer;white-space:nowrap;">' + (isWatched ? 'Aktiv' : 'Varsle') + '</button>' +
+              '<button type="button" data-dep-idx="' + idx + '" style="padding:2px 6px;border-radius:999px;border:1px solid ' + (isWatched ? '#5eead4' : '#14b8a6') + ';background:' + (isWatched ? '#032530' : '#14b8a6') + ';color:' + (isWatched ? '#5eead4' : '#032530') + ';font-size:9.5px;font-weight:700;cursor:pointer;white-space:nowrap;">' + (isWatched ? 'Aktiv' : 'Varsle') + '</button>' +
               '</div>' +
               '</div>'
             );
           });
           bodyHtml =
-            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#38bdf8;margin-bottom:4px;">Neste 5 avganger ved ' + stop.name + ' (trykk for varsel)</div>' +
+            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#38bdf8;margin-bottom:4px;">Neste 5 avganger</div>' +
             rows.join('');
         }
         return (
@@ -1713,7 +1953,7 @@
       }
 
       function updateStopTooltipVisibility() {
-        const showPermanent = map.getZoom() >= 15;
+        const showPermanent = map.getZoom() >= 14;
         stopMarkers.forEach(marker => {
           if (showPermanent) marker.openTooltip();
           else marker.closeTooltip();
@@ -1721,71 +1961,57 @@
       }
 
       function renderStops() {
-        const activeIds = new Set();
-        const showPermanent = map.getZoom() >= 15;
+        stopLayer.clearLayers();
+        stopMarkers.clear();
+        state.showStops = true;
 
+        const showPermanent = map.getZoom() >= 14;
         transitStops.forEach(s => {
-          if (!state.showStops) return;
           if (state.filter !== 'all' && s.type !== state.filter) return;
-          activeIds.add(s.id);
-          const meta = TYPE_META[s.type];
+          const meta = TYPE_META[s.type] || TYPE_META.bus;
           const distKm = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
 
-          let circle = stopMarkers.get(s.id);
-          if (!circle) {
-            circle = L.circleMarker([s.lat, s.lng], {
-              radius: 10,
-              color: '#ffffff',
-              weight: 2.5,
-              fillColor: meta.color,
-              fillOpacity: 1,
-              interactive: true,
-            }).addTo(stopLayer);
+          const circle = L.circleMarker([s.lat, s.lng], {
+            radius: s.type === 'train' ? 11 : 9.5,
+            color: '#ffffff',
+            weight: 2.5,
+            fillColor: meta.color,
+            fillOpacity: 1,
+            interactive: true,
+          }).addTo(stopLayer);
 
-            circle.bindTooltip(s.name, {
-              permanent: showPermanent,
-              direction: 'top',
-              offset: [0, -10],
-              className: 'stop-label',
-              interactive: true,
-            });
+          circle.bindTooltip(s.name, {
+            permanent: showPermanent || s.type === 'train',
+            direction: 'top',
+            offset: [0, -10],
+            className: 'stop-label',
+            interactive: true,
+          });
 
-            circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 320 });
+          circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 320 });
 
-            const tooltip = circle.getTooltip();
-            if (tooltip) {
-              tooltip.on('click', function () {
-                circle.openPopup();
-              });
+          const tooltip = circle.getTooltip();
+          if (tooltip) {
+            tooltip.on('click', () => circle.openPopup());
+          }
+          circle.on('click', () => circle.openPopup());
+
+          circle.on('popupopen', async function () {
+            const currentDist = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
+            circle.setPopupContent(buildStopPopupHtml(s, currentDist, [], 'Entur', true));
+            const liveCalls = await fetchEnturStopDepartures(s);
+            if (!circle.isPopupOpen()) return;
+            if (liveCalls && liveCalls.length > 0) {
+              circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
+              bindStopPopupDepartureClicks(circle, s, liveCalls);
+              return;
             }
-            circle.on('click', function () {
-              circle.openPopup();
-            });
+            const est = computeVehicleEtasForStop(s, 5);
+            circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
+            bindStopPopupDepartureClicks(circle, s, est);
+          });
 
-            circle.on('popupopen', async function () {
-              const currentDist = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
-              circle.setPopupContent(buildStopPopupHtml(s, currentDist, [], 'Entur', true));
-              const liveCalls = await fetchEnturStopDepartures(s);
-              if (!circle.isPopupOpen()) return;
-              if (liveCalls && liveCalls.length > 0) {
-                circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
-                bindStopPopupDepartureClicks(circle, s, liveCalls);
-                return;
-              }
-              const est = computeVehicleEtasForStop(s, 5);
-              circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
-              bindStopPopupDepartureClicks(circle, s, est);
-            });
-
-            stopMarkers.set(s.id, circle);
-          }
-        });
-
-        stopMarkers.forEach((marker, id) => {
-          if (!activeIds.has(id)) {
-            stopLayer.removeLayer(marker);
-            stopMarkers.delete(id);
-          }
+          stopMarkers.set(s.id, circle);
         });
       }
 
@@ -1860,11 +2086,10 @@
           const meta = TYPE_META[v.type];
           const isWatched = state.watchedId === v.id;
           const btn = document.createElement('button');
+          btn.type = 'button';
           btn.className =
-            'w-full text-left p-2 rounded-lg border flex items-center justify-between gap-2 transition ' +
-            (isWatched
-              ? 'bg-[#0b5d70]/90 border-[#5eead4]'
-              : 'bg-[#053c47]/65 hover:bg-[#084c5c]/85 border-[#0b5d70]/70');
+            'w-full text-left p-2 rounded-xl flex items-center justify-between gap-2 transition ' +
+            (isWatched ? 'veh-card-watched' : 'veh-card');
           btn.innerHTML =
             '<div class="flex items-center gap-2 min-w-0">' +
             '<span class="px-1.5 py-0.5 rounded text-white text-[10px] font-extrabold shrink-0 ' + meta.badgeBg + '">' +
@@ -1994,10 +2219,47 @@
       }
 
       // =========================================================
-      // 10. EVENT BINDINGS
+      // 9. EVENT BINDINGS
       // =========================================================
+      const mapStyleDropdown = document.getElementById('mapStyleDropdown');
+      const btnMapStyleToggle = document.getElementById('btnMapStyleToggle');
+
+      function closeMapStyleDropdown() {
+        if (!mapStyleDropdown || !btnMapStyleToggle) return;
+        mapStyleDropdown.classList.add('hidden');
+        btnMapStyleToggle.setAttribute('aria-expanded', 'false');
+      }
+
+      if (btnMapStyleToggle && mapStyleDropdown) {
+        btnMapStyleToggle.onclick = function (ev) {
+          ev.stopPropagation();
+          const willOpen = mapStyleDropdown.classList.contains('hidden');
+          if (willOpen) {
+            const rect = btnMapStyleToggle.getBoundingClientRect();
+            const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - 164));
+            mapStyleDropdown.style.left = leftPos + 'px';
+            mapStyleDropdown.style.right = 'auto';
+            mapStyleDropdown.classList.remove('hidden');
+            btnMapStyleToggle.setAttribute('aria-expanded', 'true');
+          } else {
+            closeMapStyleDropdown();
+          }
+        };
+      }
+
       document.querySelectorAll('.style-btn').forEach(btn => {
-        btn.onclick = () => setMapStyle(btn.getAttribute('data-style'));
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          setMapStyle(btn.getAttribute('data-style'));
+          closeMapStyleDropdown();
+        };
+      });
+
+      document.addEventListener('click', function (ev) {
+        if (!mapStyleDropdown || mapStyleDropdown.classList.contains('hidden')) return;
+        if (!mapStyleDropdown.contains(ev.target) && ev.target !== btnMapStyleToggle) {
+          closeMapStyleDropdown();
+        }
       });
 
       document.getElementById('btnTheme').onclick = function () {
@@ -2009,14 +2271,9 @@
         syncStyleButtons();
       };
 
-      document.getElementById('btnToggleStops').onclick = function () {
-        state.showStops = !state.showStops;
-        this.className = state.showStops ? 'pill-btn pill-btn-active' : 'pill-btn';
-        renderStops();
-      };
-
-      document.getElementById('btnShowNearbyStops').onclick = function () {
-        fetchNearbyEnturStops(true, true);
+      document.getElementById('btnRefreshNow').onclick = function () {
+        fetchEnturVehicles(true);
+        fetchNearbyEnturStops(true, false);
       };
 
       document.getElementById('btnToggleSidebar').onclick = function () {
@@ -2058,15 +2315,6 @@
         );
       };
 
-      document.getElementById('btnCenterHome').onclick = function () {
-        updateUserPos(state.housePos.lat, state.housePos.lng, state.housePos.name);
-        map.setView([state.housePos.lat, state.housePos.lng], INITIAL_ZOOM);
-        userMarker.openPopup();
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        msg.textContent = 'Sentrert på Prestholsteigen 4.';
-      };
-
       document.getElementById('btnSavePos').onclick = function () {
         const lat = parseFloat(document.getElementById('inputLat').value);
         const lng = parseFloat(document.getElementById('inputLng').value);
@@ -2082,9 +2330,58 @@
         msg.textContent = 'Manuell posisjon lagret.';
       };
 
-      document.getElementById('btnRefreshNow').onclick = function () {
-        fetchEnturVehicles(true);
-        fetchNearbyEnturStops(true, false);
+      document.getElementById('btnSaveHome').onclick = function () {
+        const lat = parseFloat(document.getElementById('inputHomeLat').value);
+        const lng = parseFloat(document.getElementById('inputHomeLng').value);
+        const msg = document.getElementById('gpsMsg');
+        msg.classList.remove('hidden');
+        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          msg.textContent = 'Ugyldige koordinater for Hjem.';
+          return;
+        }
+        state.housePos = { ...state.housePos, lat, lng };
+        saveCoords(HOUSE_KEY, state.housePos);
+        houseMarker.setLatLng([lat, lng]);
+        houseMarker.setPopupContent(buildHousePopupHtml());
+        map.panTo([lat, lng], { animate: true });
+        msg.textContent = 'Koordinater for Hjem lagret.';
+        showToast('Hjem oppdatert', 'Ny plassering for 3D-huset er lagret.', 'info');
+      };
+
+      document.getElementById('btnUseHome').onclick = function () {
+        updateUserPos(state.housePos.lat, state.housePos.lng, state.housePos.name);
+        map.setView([state.housePos.lat, state.housePos.lng], INITIAL_ZOOM);
+        userMarker.openPopup();
+        const msg = document.getElementById('gpsMsg');
+        msg.classList.remove('hidden');
+        msg.textContent = 'Sentrert på Hjem (' + state.housePos.name + ').';
+      };
+
+      document.getElementById('btnSaveWork').onclick = function () {
+        const lat = parseFloat(document.getElementById('inputWorkLat').value);
+        const lng = parseFloat(document.getElementById('inputWorkLng').value);
+        const msg = document.getElementById('gpsMsg');
+        msg.classList.remove('hidden');
+        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          msg.textContent = 'Ugyldige koordinater for Jobb.';
+          return;
+        }
+        state.workPos = { ...state.workPos, lat, lng };
+        saveCoords(WORK_KEY, state.workPos);
+        workMarker.setLatLng([lat, lng]);
+        workMarker.setPopupContent(buildWorkPopupHtml());
+        map.panTo([lat, lng], { animate: true });
+        msg.textContent = 'Koordinater for Jobb lagret.';
+        showToast('Jobb oppdatert', 'Ny plassering for 3D-barnehagen er lagret.', 'info');
+      };
+
+      document.getElementById('btnUseWork').onclick = function () {
+        updateUserPos(state.workPos.lat, state.workPos.lng, state.workPos.name);
+        map.setView([state.workPos.lat, state.workPos.lng], INITIAL_ZOOM);
+        userMarker.openPopup();
+        const msg = document.getElementById('gpsMsg');
+        msg.classList.remove('hidden');
+        msg.textContent = 'Sentrert på Jobb (' + state.workPos.name + ').';
       };
 
       document.querySelectorAll('.filter-chip').forEach(btn => {
@@ -2096,7 +2393,7 @@
               'filter-chip flex-1 py-1 rounded-full text-[10.5px] transition ' +
               (active
                 ? 'font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4]'
-                : 'font-semibold bg-[#04323b] text-[#ccfbf1] border border-[#0b5d70] hover:bg-[#084c5c]');
+                : 'font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c]');
           });
           renderAll();
         };
@@ -2116,11 +2413,6 @@
         renderTrackCard();
       };
 
-      document.getElementById('btnTestAlert').onclick = function () {
-        const sample = state.vehicles[0] || { type: 'train', line: 'L5', dest: 'Ganddal – Sandnes – Stavanger S' };
-        triggerAlert(sample, state.thresholdMin);
-      };
-
       document.getElementById('btnRequestNotif').onclick = function () {
         if (!('Notification' in window)) {
           showToast('Ikke støttet', 'Nettleseren støtter ikke skrivebordsvarsler.', 'info');
@@ -2132,7 +2424,7 @@
       };
 
       // =========================================================
-      // 11. BOOTSTRAP (ENTUR API ALWAYS ON)
+      // 10. BOOTSTRAP
       // =========================================================
       state.vehicles = createInitialVehicles();
       syncPosUI();
