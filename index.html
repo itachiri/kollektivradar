@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KollektivRadar – Sandnes, Stavanger & Ryfylke</title>
+  <title>Rosalina-KollektivApp – Sandnes, Stavanger &amp; Ryfylke</title>
 
+  <!-- Google Fonts: Lobster Two (tittel) & Inter (UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lobster+Two:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -12,7 +18,7 @@
       theme: {
         extend: {
           colors: {
-            bus: '#10b981',
+            bus: '#14b8a6',
             train: '#3b82f6',
             ferry: '#06b6d4',
           }
@@ -21,6 +27,7 @@
     };
   </script>
 
+  <!-- Leaflet 1.9.4 CSS & JS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
@@ -40,6 +47,7 @@
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
 
+    /* Fullskjerm-kart */
     #map {
       position: fixed;
       inset: 0;
@@ -49,12 +57,26 @@
       background: #e5e7eb;
     }
     body.dark #map {
-      background: #022c22;
+      background: #032530;
     }
     body.dark .leaflet-tile-pane {
       filter: invert(95%) hue-rotate(180deg) brightness(95%) contrast(92%);
     }
 
+    /* App-tittel i Lobster Two */
+    .app-title {
+      font-family: 'Lobster Two', Georgia, serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: clamp(16px, 4.2vw, 21px);
+      line-height: 1.15;
+      color: #f0fdfa;
+      text-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Z-index-hierarki */
     .leaflet-top {
       top: calc(var(--topbar-h, 76px) + 10px) !important;
       z-index: 800 !important;
@@ -67,39 +89,39 @@
       opacity: 0.85;
     }
 
+    /* To-raders kompakt fast topbar (z-index: 1200) */
     #topbar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 1200;
-      background: rgba(2, 44, 34, 0.94);
-      border-bottom: 1px solid rgba(16, 185, 129, 0.28);
-      color: #ecfdf5;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(3, 37, 48, 0.92);
+      border-bottom: 1px solid rgba(20, 184, 166, 0.28);
+      color: #f0fdfa;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       padding: 6px 10px;
       display: flex;
       flex-direction: column;
       gap: 5px;
-      box-shadow: 0 4px 18px rgba(2, 44, 34, 0.35);
+      box-shadow: 0 4px 20px rgba(3, 37, 48, 0.45);
     }
     .top-row-1 {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: nowrap;
-      overflow: hidden;
+      flex-wrap: wrap;
       width: 100%;
     }
     .top-row-1-left {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      flex-wrap: wrap;
       min-width: 0;
       flex: 1 1 auto;
-      overflow: hidden;
     }
     .top-row-1-right {
       display: flex;
@@ -117,13 +139,14 @@
       scrollbar-width: none;
       padding-top: 4px;
       padding-bottom: 1px;
-      border-top: 1px solid rgba(16, 185, 129, 0.16);
+      border-top: 1px solid rgba(56, 189, 248, 0.16);
       width: 100%;
     }
     .top-row-2::-webkit-scrollbar {
       display: none;
     }
 
+    /* Flytende paneler plassert strengt under #topbar */
     #sidebar {
       position: fixed;
       top: calc(var(--topbar-h, 76px) + 10px) !important;
@@ -161,6 +184,7 @@
       z-index: 1000;
     }
 
+    /* Kompakte knapper */
     .icon-btn {
       width: 28px;
       height: 28px;
@@ -171,14 +195,14 @@
       justify-content: center;
       font-size: 13px;
       line-height: 1;
-      background: #064e3b;
-      color: #ecfdf5;
-      border: 1px solid #047857;
+      background: #064452;
+      color: #f0fdfa;
+      border: 1px solid #0b5d70;
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .icon-btn:hover {
-      background: #065f46;
-      border-color: #10b981;
+      background: #084c5c;
+      border-color: #38bdf8;
     }
     .pill-btn {
       flex-shrink: 0;
@@ -188,107 +212,79 @@
       border-radius: 999px;
       font-weight: 600;
       letter-spacing: 0.01em;
-      border: 1px solid #047857;
-      background: #064e3b;
-      color: #d1fae5;
+      border: 1px solid #0b5d70;
+      background: #053c47;
+      color: #cffafe;
       transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
     .pill-btn:hover {
-      background: #065f46;
-      color: #ecfdf5;
-      border-color: #10b981;
+      background: #084c5c;
+      color: #f0fdfa;
+      border-color: #2dd4bf;
     }
     .pill-btn-active {
-      background: #10b981 !important;
-      color: #022c22 !important;
-      border-color: #34d399 !important;
+      background: #14b8a6 !important;
+      color: #032530 !important;
+      border-color: #5eead4 !important;
       font-weight: 700;
     }
     .emerald-panel {
-      background: rgba(2, 44, 34, 0.94);
-      border: 1px solid rgba(16, 185, 129, 0.28);
-      color: #ecfdf5;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(3, 37, 48, 0.92);
+      border: 1px solid rgba(20, 184, 166, 0.28);
+      color: #f0fdfa;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
     }
 
-    .user-marker-dot {
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: #2563eb;
-      border: 2.5px solid #ffffff;
-      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.7);
-      position: relative;
-      cursor: grab;
+    /* Dark Blue-Teal Leaflet-popups */
+    .leaflet-popup-content-wrapper {
+      background: rgba(3, 37, 48, 0.94);
+      color: #f0fdfa;
+      border: 1px solid rgba(20, 184, 166, 0.35);
+      border-radius: 14px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 30px rgba(3, 37, 48, 0.55);
     }
-    .user-marker-dot::after {
-      content: '';
-      position: absolute;
-      inset: -9px;
-      border-radius: 9999px;
-      background: rgba(37, 99, 235, 0.28);
-      animation: user-pulse 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-      pointer-events: none;
+    .leaflet-popup-tip {
+      background: rgba(3, 37, 48, 0.94);
+      border: 1px solid rgba(20, 184, 166, 0.25);
     }
-    @keyframes user-pulse {
-      0% { transform: scale(0.5); opacity: 0.95; }
-      100% { transform: scale(1.85); opacity: 0; }
-    }
-
-    .veh-pill {
-      display: inline-flex;
+    .leaflet-container a.leaflet-popup-close-button {
+      color: #cffafe;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: flex;
       align-items: center;
-      gap: 3px;
-      padding: 2px 7px;
-      border-radius: 9999px;
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 10px;
-      white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 0 0 1.5px rgba(255, 255, 255, 0.92);
-      cursor: pointer;
-      transition: transform 0.15s ease;
+      justify-content: center;
+      background: #064452;
+      border: 1px solid #0b5d70;
+      padding: 0;
+      font-size: 14px;
     }
-    .veh-pill:hover {
-      transform: scale(1.1);
-    }
-    .veh-pill.watched {
-      box-shadow: 0 0 0 2.5px #ef4444, 0 0 0 6px rgba(239, 68, 68, 0.3), 0 4px 10px rgba(0, 0, 0, 0.35);
-      transform: scale(1.14);
-    }
-
-    .leaflet-tooltip.stop-label {
-      background: rgba(255, 255, 255, 0.95);
-      border: 1px solid rgba(148, 163, 184, 0.55);
-      border-radius: 5px;
-      color: #0f172a;
-      font-size: 10px;
-      font-weight: 600;
-      padding: 1px 5px;
-      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
-      white-space: nowrap;
-      pointer-events: auto;
-      cursor: pointer;
-    }
-    .leaflet-tooltip.stop-label::before {
-      display: none;
+    .leaflet-container a.leaflet-popup-close-button:hover {
+      background: #084c5c;
+      color: #f0fdfa;
     }
     body.dark .leaflet-tooltip.stop-label {
-      background: rgba(2, 44, 34, 0.95);
-      border-color: rgba(16, 185, 129, 0.45);
-      color: #ecfdf5;
+      background: rgba(3, 37, 48, 0.95);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #f0fdfa;
     }
 
+    /* 3D-hus navnelapp og wrapper */
     .leaflet-tooltip.house-label {
-      background: #022c22;
-      border: 1px solid #047857;
+      background: #032530;
+      border: 1px solid #0b5d70;
       border-radius: 6px;
-      color: #ecfdf5;
+      color: #f0fdfa;
       font-size: 10px;
       font-weight: 700;
       padding: 2px 6px;
-      box-shadow: 0 3px 8px rgba(2, 44, 34, 0.45);
+      box-shadow: 0 3px 8px rgba(3, 37, 48, 0.55);
       white-space: nowrap;
     }
     .leaflet-tooltip.house-label::before {
@@ -307,13 +303,14 @@
       width: 4px;
     }
     .slim-scroll::-webkit-scrollbar-thumb {
-      background: rgba(16, 185, 129, 0.35);
+      background: rgba(56, 189, 248, 0.35);
       border-radius: 9999px;
     }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
 
+  <!-- Kartbeholder -->
   <div id="map">
     <div id="mapFallback" class="hidden fixed inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-200 dark:bg-slate-900 z-[2000]">
       <div class="text-lg font-bold mb-1">Kunne ikke laste kartet (Leaflet)</div>
@@ -323,11 +320,12 @@
     </div>
   </div>
 
+  <!-- To-raders kompakt #topbar (z-index: 1200) -->
   <header id="topbar">
     <div class="top-row-1">
       <div class="top-row-1-left">
-        <span style="font-size:13px;font-weight:700;letter-spacing:0.01em;" class="whitespace-nowrap truncate text-[#ecfdf5]">KollektivRadar</span>
-        <span id="sourceBadge" style="font-size:10px;padding:2px 7px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#064e3b] text-[#d1fae5] border border-[#047857]">
+        <span class="app-title">Rosalina-KollektivApp</span>
+        <span id="sourceBadge" style="font-size:10px;padding:2px 7px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#064452] text-[#cffafe] border border-[#0b5d70]">
           Kobler til Entur…
         </span>
       </div>
@@ -346,7 +344,7 @@
       <button data-style="gray" class="style-btn pill-btn">Gråtone</button>
       <button data-style="color" class="style-btn pill-btn">Farge</button>
       <button data-style="sat" class="style-btn pill-btn">Satellitt</button>
-      <span class="inline-block w-px h-3.5 bg-emerald-500/30 shrink-0 mx-0.5 align-middle"></span>
+      <span class="inline-block w-px h-3.5 bg-sky-400/30 shrink-0 mx-0.5 align-middle"></span>
       <button id="btnToggleStops" title="Vis/skjul kollektivstopp med navn" class="pill-btn pill-btn-active">Stopp</button>
       <button id="btnShowNearbyStops" title="Hent og vis stopp i nærheten av Min posisjon" class="pill-btn">Vis stopp i nærheten</button>
       <button id="btnOpenPos" title="Min posisjon" class="pill-btn">Min posisjon</button>
@@ -354,113 +352,159 @@
     </div>
   </header>
 
+  <!-- Toast- og varselbanner -->
   <div id="alertBanner"></div>
 
+  <!-- Sidepanel: Kjøretøy i nærheten -->
   <aside id="sidebar" class="emerald-panel rounded-xl shadow-2xl flex flex-col overflow-hidden">
-    <div class="px-3 py-2 border-b border-emerald-500/20 flex items-center justify-between gap-2 shrink-0">
+    <div class="px-3 py-2 border-b border-teal-500/20 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-1.5">
-        <h2 class="text-[12px] font-bold text-[#ecfdf5]">I nærheten</h2>
-        <span id="vehicleCount" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#064e3b] text-[#d1fae5] border border-[#047857]">0</span>
+        <h2 class="text-[12px] font-bold text-[#f0fdfa]">I nærheten</h2>
+        <span id="vehicleCount" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#064452] text-[#cffafe] border border-[#0b5d70]">0</span>
       </div>
-      <button id="btnCloseSidebar" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064e3b] hover:bg-[#065f46] border border-[#047857] text-[#ecfdf5] text-sm leading-none" title="Lukk panel">×</button>
+      <button id="btnCloseSidebar" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064452] hover:bg-[#084c5c] border border-[#0b5d70] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
     </div>
 
-    <div class="px-2.5 py-1.5 border-b border-emerald-500/20 flex items-center gap-1 shrink-0">
-      <button data-filter="all" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-bold bg-[#10b981] text-[#022c22] border border-[#34d399] transition">Alle</button>
-      <button data-filter="bus" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#064e3b] text-[#d1fae5] border border-[#047857] hover:bg-[#065f46] transition">Buss</button>
-      <button data-filter="train" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#064e3b] text-[#d1fae5] border border-[#047857] hover:bg-[#065f46] transition">Tog</button>
-      <button data-filter="ferry" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#064e3b] text-[#d1fae5] border border-[#047857] hover:bg-[#065f46] transition">Ferje</button>
+    <div class="px-2.5 py-1.5 border-b border-teal-500/20 flex items-center gap-1 shrink-0">
+      <button data-filter="all" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4] transition">Alle</button>
+      <button data-filter="bus" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#cffafe] border border-[#0b5d70] hover:bg-[#084c5c] transition">Buss</button>
+      <button data-filter="train" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#cffafe] border border-[#0b5d70] hover:bg-[#084c5c] transition">Tog</button>
+      <button data-filter="ferry" class="filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#cffafe] border border-[#0b5d70] hover:bg-[#084c5c] transition">Ferje</button>
     </div>
 
     <div id="vehicleList" class="flex-1 overflow-y-auto slim-scroll p-2 space-y-1"></div>
   </aside>
 
+  <!-- Panel for "Min posisjon" -->
   <section id="posPanel" class="hidden emerald-panel rounded-xl shadow-2xl p-3">
     <div class="flex items-center justify-between mb-2">
-      <h3 class="font-bold text-[12px] flex items-center gap-1.5 text-[#ecfdf5]">
-        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <h3 class="font-bold text-[12px] flex items-center gap-1.5 text-[#f0fdfa]">
+        <span class="w-2 h-2 rounded-full bg-[#38bdf8]"></span>
         Min posisjon
       </h3>
-      <button id="btnClosePos" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064e3b] hover:bg-[#065f46] border border-[#047857] text-[#ecfdf5] text-sm leading-none" title="Lukk panel">×</button>
+      <button id="btnClosePos" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064452] hover:bg-[#084c5c] border border-[#0b5d70] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
     </div>
 
-    <div class="p-2 rounded-lg bg-[#064e3b]/80 border border-[#047857] text-[10.5px] space-y-1 mb-2">
+    <div class="p-2 rounded-lg bg-[#053c47]/85 border border-[#0b5d70] text-[10.5px] space-y-1 mb-2">
       <div class="flex justify-between">
-        <span class="text-[#d1fae5]/80">Kilde</span>
-        <span id="posSourceText" class="font-bold text-[#ecfdf5]">Prestholsteigen 4</span>
+        <span class="text-[#cffafe]/80">Kilde</span>
+        <span id="posSourceText" class="font-bold text-[#f0fdfa]">Prestholsteigen 4</span>
       </div>
       <div class="flex justify-between tabular-nums">
-        <span class="text-[#d1fae5]/80">Lat / Lng</span>
-        <span id="posLiveText" class="font-bold text-[#ecfdf5]">58.86443, 5.71746</span>
+        <span class="text-[#cffafe]/80">Lat / Lng</span>
+        <span id="posLiveText" class="font-bold text-[#f0fdfa]">58.86443, 5.71746</span>
       </div>
     </div>
 
     <div class="grid grid-cols-1 gap-1.5 mb-2">
-      <button id="btnUseGps" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#059669] hover:bg-[#10b981] text-[#ecfdf5] border border-[#34d399]/50 transition">
+      <button id="btnUseGps" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#0b5d70] hover:bg-[#14b8a6] hover:text-[#032530] text-[#f0fdfa] border border-[#38bdf8]/40 transition">
         Bruk GPS
       </button>
-      <button id="btnCenterHome" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#064e3b] hover:bg-[#065f46] border border-[#047857] text-[#d1fae5] transition">
+      <button id="btnCenterHome" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#053c47] hover:bg-[#084c5c] border border-[#0b5d70] text-[#cffafe] transition">
         Sentrer på Prestholsteigen 4
       </button>
     </div>
-    <p id="gpsMsg" class="hidden text-[10px] px-2 py-1 rounded bg-[#064e3b] border border-[#047857] text-[#d1fae5] mb-2"></p>
+    <p id="gpsMsg" class="hidden text-[10px] px-2 py-1 rounded bg-[#064452] border border-[#0b5d70] text-[#cffafe] mb-2"></p>
 
-    <div class="border-t border-emerald-500/20 pt-2">
-      <div class="text-[10.5px] font-bold mb-1.5 text-[#ecfdf5]">Rediger koordinater manuelt</div>
+    <div class="border-t border-teal-500/20 pt-2">
+      <div class="text-[10.5px] font-bold mb-1.5 text-[#f0fdfa]">Rediger koordinater manuelt</div>
       <div class="grid grid-cols-2 gap-1.5 mb-2">
         <label class="block">
-          <span class="text-[9.5px] text-[#d1fae5]/80">Breddegrad (Lat)</span>
-          <input id="inputLat" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#064e3b] text-[#ecfdf5] border border-[#047857] focus:border-emerald-400 focus:outline-none" />
+          <span class="text-[9.5px] text-[#cffafe]/80">Breddegrad (Lat)</span>
+          <input id="inputLat" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0b5d70] focus:border-[#38bdf8] focus:outline-none" />
         </label>
         <label class="block">
-          <span class="text-[9.5px] text-[#d1fae5]/80">Lengdegrad (Lng)</span>
-          <input id="inputLng" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#064e3b] text-[#ecfdf5] border border-[#047857] focus:border-emerald-400 focus:outline-none" />
+          <span class="text-[9.5px] text-[#cffafe]/80">Lengdegrad (Lng)</span>
+          <input id="inputLng" type="number" step="0.0001" class="mt-0.5 w-full px-2 py-1 text-[10.5px] tabular-nums rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0b5d70] focus:border-[#38bdf8] focus:outline-none" />
         </label>
       </div>
-      <button id="btnSavePos" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#10b981] hover:bg-[#34d399] text-[#022c22] transition">
+      <button id="btnSavePos" class="w-full py-1.5 px-2.5 rounded-lg font-bold text-[10.5px] bg-[#14b8a6] hover:bg-[#2dd4bf] text-[#032530] transition">
         Oppdater posisjon
       </button>
     </div>
   </section>
 
+  <!-- Overvåkingskort for valgt kjøretøy eller stoppavgang -->
   <section id="trackCard" class="hidden emerald-panel rounded-xl shadow-2xl p-3">
     <div class="flex items-start justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <span id="trackBadge" class="px-2 py-0.5 rounded-lg text-white font-extrabold text-[11px] shrink-0"></span>
         <div class="min-w-0">
-          <div id="trackType" class="text-[9.5px] font-bold uppercase tracking-wider text-emerald-300/80"></div>
-          <h3 id="trackDest" class="font-bold text-[11.5px] truncate text-[#ecfdf5]"></h3>
-          <div id="trackGps" class="text-[9.5px] text-[#d1fae5]/75 mt-0.5 tabular-nums"></div>
+          <div id="trackType" class="text-[9.5px] font-bold uppercase tracking-wider text-[#5eead4]"></div>
+          <h3 id="trackDest" class="font-bold text-[11.5px] truncate text-[#f0fdfa]"></h3>
+          <div id="trackGps" class="text-[9.5px] text-[#cffafe]/75 mt-0.5 tabular-nums"></div>
         </div>
       </div>
-      <button id="btnCloseTrack" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064e3b] hover:bg-[#065f46] border border-[#047857] text-[#ecfdf5] text-sm leading-none shrink-0" title="Lukk panel">×</button>
+      <button id="btnCloseTrack" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#064452] hover:bg-[#084c5c] border border-[#0b5d70] text-[#f0fdfa] text-sm leading-none shrink-0" title="Lukk panel">×</button>
     </div>
 
     <div class="grid grid-cols-2 gap-1.5 mt-2">
-      <div class="rounded-lg bg-[#064e3b]/80 border border-[#047857] p-2">
-        <div class="text-[9.5px] text-[#d1fae5]/80">Avstand</div>
-        <div id="trackDist" class="text-[13px] font-extrabold tabular-nums text-[#ecfdf5]">–</div>
+      <div class="rounded-lg bg-[#053c47]/85 border border-[#0b5d70] p-2">
+        <div class="text-[9.5px] text-[#cffafe]/80">Avstand</div>
+        <div id="trackDist" class="text-[13px] font-extrabold tabular-nums text-[#f0fdfa]">–</div>
       </div>
-      <div class="rounded-lg bg-[#064e3b]/80 border border-[#047857] p-2">
-        <div id="trackEtaLabel" class="text-[9.5px] text-[#d1fae5]/80 truncate">ETA</div>
-        <div id="trackEta" class="text-[13px] font-extrabold tabular-nums text-emerald-300">–</div>
+      <div class="rounded-lg bg-[#053c47]/85 border border-[#0b5d70] p-2">
+        <div id="trackEtaLabel" class="text-[9.5px] text-[#cffafe]/80 truncate">ETA</div>
+        <div id="trackEta" class="text-[13px] font-extrabold tabular-nums text-[#2dd4bf]">–</div>
       </div>
     </div>
 
-    <div class="mt-2 p-2 rounded-lg bg-[#064e3b]/80 border border-[#047857]">
+    <div class="mt-2 p-2 rounded-lg bg-[#053c47]/85 border border-[#0b5d70]">
       <div class="flex items-center justify-between text-[10.5px] mb-1">
-        <span class="font-medium text-[#d1fae5]">Varsle når ETA ≤</span>
-        <span class="font-extrabold text-emerald-300 tabular-nums"><span id="thresholdVal">5</span> min</span>
+        <span class="font-medium text-[#cffafe]">Varsle når ETA ≤</span>
+        <span class="font-extrabold text-[#38bdf8] tabular-nums"><span id="thresholdVal">5</span> min</span>
       </div>
-      <input id="thresholdSlider" type="range" min="1" max="15" value="5" class="w-full accent-emerald-400 cursor-pointer" />
-      <div class="flex justify-between text-[9px] text-[#d1fae5]/70">
+      <input id="thresholdSlider" type="range" min="1" max="15" value="5" class="w-full accent-[#14b8a6] cursor-pointer" />
+      <div class="flex justify-between text-[9px] text-[#cffafe]/70">
         <span>1 min</span><span>5 min</span><span>15 min</span>
       </div>
     </div>
 
     <div class="mt-2 flex items-center justify-between gap-2 text-[10px]">
-      <span id="trackStatus" class="font-semibold text-emerald-300">Overvåker varsel…</span>
-      <button id="btnRequestNotif" class="font-semibold text-emerald-300 hover:text-emerald-200 hover:underline">Tillat nettleservarsel</button>
+      <span id="trackStatus" class="font-semibold text-[#2dd4bf]">Overvåker varsel…</span>
+      <button id="btnRequestNotif" class="font-semibold text-[#38bdf8] hover:text-[#5eead4] hover:underline">Tillat nettleservarsel</button>
+    </div>
+  </section>
+
+  <!-- Overvåkingskort for valgt kjøretøy eller stoppavgang -->
+  <section id="trackCard" class="hidden emerald-panel rounded-xl shadow-2xl p-3">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="trackBadge" class="px-2 py-0.5 rounded-lg text-white font-extrabold text-[11px] shrink-0"></span>
+        <div class="min-w-0">
+          <div id="trackType" class="text-[9.5px] font-bold uppercase tracking-wider text-teal-300/80"></div>
+          <h3 id="trackDest" class="font-bold text-[11.5px] truncate text-[#f0fdfa]"></h3>
+          <div id="trackGps" class="text-[9.5px] text-[#ccfbf1]/75 mt-0.5 tabular-nums"></div>
+        </div>
+      </div>
+      <button id="btnCloseTrack" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#134e4a] hover:bg-[#115e59] border border-[#0f766e] text-[#f0fdfa] text-sm leading-none shrink-0" title="Lukk panel">×</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-1.5 mt-2">
+      <div class="rounded-lg bg-[#134e4a]/80 border border-[#0f766e] p-2">
+        <div class="text-[9.5px] text-[#ccfbf1]/80">Avstand</div>
+        <div id="trackDist" class="text-[13px] font-extrabold tabular-nums text-[#f0fdfa]">–</div>
+      </div>
+      <div class="rounded-lg bg-[#134e4a]/80 border border-[#0f766e] p-2">
+        <div id="trackEtaLabel" class="text-[9.5px] text-[#ccfbf1]/80 truncate">ETA</div>
+        <div id="trackEta" class="text-[13px] font-extrabold tabular-nums text-teal-300">–</div>
+      </div>
+    </div>
+
+    <div class="mt-2 p-2 rounded-lg bg-[#134e4a]/80 border border-[#0f766e]">
+      <div class="flex items-center justify-between text-[10.5px] mb-1">
+        <span class="font-medium text-[#ccfbf1]">Varsle når ETA ≤</span>
+        <span class="font-extrabold text-teal-300 tabular-nums"><span id="thresholdVal">5</span> min</span>
+      </div>
+      <input id="thresholdSlider" type="range" min="1" max="15" value="5" class="w-full accent-teal-400 cursor-pointer" />
+      <div class="flex justify-between text-[9px] text-[#ccfbf1]/70">
+        <span>1 min</span><span>5 min</span><span>15 min</span>
+      </div>
+    </div>
+
+    <div class="mt-2 flex items-center justify-between gap-2 text-[10px]">
+      <span id="trackStatus" class="font-semibold text-teal-300">Overvåker varsel…</span>
+      <button id="btnRequestNotif" class="font-semibold text-teal-300 hover:text-teal-200 hover:underline">Tillat nettleservarsel</button>
     </div>
   </section>
 
@@ -494,8 +538,8 @@
       // =========================================================
       // 2. KONSTANTER, LAGRING OG TILSTAND
       // =========================================================
-      const POS_KEY = 'kollektivradar_user_pos_v10';
-      const HOUSE_KEY = 'kollektivradar_house_pos_v10';
+      const POS_KEY = 'kollektivradar_user_pos_v11';
+      const HOUSE_KEY = 'kollektivradar_house_pos_v11';
       const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
       const ENTUR_DATASETS = ['KOL', 'GOA'];
       const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
@@ -505,9 +549,9 @@
       const INITIAL_ZOOM = 17;
 
       const TYPE_META = {
-        bus:   { label: 'Buss',  icon: '🚌', color: '#10b981', badgeBg: 'bg-emerald-500', speedKmh: 38 },
-        train: { label: 'Tog',   icon: '🚆', color: '#3b82f6', badgeBg: 'bg-blue-500',    speedKmh: 82 },
-        ferry: { label: 'Ferje', icon: '⛴️', color: '#06b6d4', badgeBg: 'bg-cyan-500',    speedKmh: 34 },
+        bus:   { label: 'Buss',  icon: '🚌', color: '#14b8a6', badgeBg: 'bg-teal-500', speedKmh: 38 },
+        train: { label: 'Tog',   icon: '🚆', color: '#3b82f6', badgeBg: 'bg-blue-500', speedKmh: 82 },
+        ferry: { label: 'Ferje', icon: '⛴️', color: '#06b6d4', badgeBg: 'bg-cyan-500', speedKmh: 34 },
       };
 
       function loadCoords(key, fallbackObj) {
@@ -560,6 +604,7 @@
         dataSource: 'sim',
         filter: 'all',
         watchedId: null,
+        watchedDeparture: null,
         watchedAlerted: false,
         thresholdMin: 5,
         vehicles: [],
@@ -775,11 +820,11 @@
 
       function buildHousePopupHtml() {
         return (
-          '<div style="font-size:12px;line-height:1.45;min-width:190px;">' +
+          '<div style="font-size:12px;line-height:1.45;min-width:190px;color:#f0fdfa;">' +
           '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">🏠 ' + state.housePos.name + '</div>' +
-          '<div style="color:#64748b;margin-bottom:8px;">4313 Sandnes • ' +
+          '<div style="color:#cffafe;opacity:0.8;margin-bottom:8px;">4313 Sandnes • ' +
           state.housePos.lat.toFixed(7) + ', ' + state.housePos.lng.toFixed(7) + '</div>' +
-          '<button id="btnHouseSetUser" style="width:100%;padding:6px 10px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">Sett som min posisjon</button>' +
+          '<button id="btnHouseSetUser" style="width:100%;padding:6px 10px;border:none;border-radius:8px;background:#14b8a6;color:#032530;font-weight:700;cursor:pointer;">Sett som min posisjon</button>' +
           '</div>'
         );
       }
@@ -815,10 +860,10 @@
 
       function buildUserPopupHtml() {
         return (
-          '<div style="font-size:12px;line-height:1.45;">' +
+          '<div style="font-size:12px;line-height:1.45;color:#f0fdfa;">' +
           '<strong>📍 Min posisjon</strong><br/>' +
           state.userPos.source + '<br/>' +
-          '<span style="color:#64748b;">' + state.userPos.lat.toFixed(5) + ', ' + state.userPos.lng.toFixed(5) + '</span>' +
+          '<span style="color:#cffafe;opacity:0.8;">' + state.userPos.lat.toFixed(5) + ', ' + state.userPos.lng.toFixed(5) + '</span>' +
           '</div>'
         );
       }
@@ -933,7 +978,7 @@
         const isAlert = variant === 'alert';
         el.className =
           'pointer-events-auto flex items-start justify-between gap-3 px-4 py-3 rounded-2xl border shadow-2xl text-white ' +
-          (isAlert ? 'bg-red-600 border-red-400' : 'bg-[#022c22]/95 border-emerald-500/40');
+          (isAlert ? 'bg-red-600 border-red-400' : 'bg-[#032530]/95 border-[#14b8a6]/40');
         el.innerHTML =
           '<div class="min-w-0">' +
           '<div class="text-xs font-extrabold">' + title + '</div>' +
@@ -946,7 +991,7 @@
       }
 
       function triggerAlert(v, etaMin) {
-        const meta = TYPE_META[v.type];
+        const meta = TYPE_META[v.type] || TYPE_META.bus;
         const title = meta.icon + ' ' + meta.label + ' ' + v.line + ' er snart fremme!';
         const body = v.dest + ' er ca. ' + Math.max(1, Math.round(etaMin)) + ' min unna deg.';
         showToast(title, body, 'alert');
@@ -957,7 +1002,18 @@
       }
 
       function checkAlerts() {
-        if (!state.watchedId || state.watchedAlerted) return;
+        if (state.watchedAlerted) return;
+        if (state.watchedDeparture) {
+          const dep = state.watchedDeparture;
+          const etaMin = Math.max(0, (dep.timeMs - Date.now()) / 60000);
+          if (etaMin <= state.thresholdMin) {
+            state.watchedAlerted = true;
+            triggerAlert(dep, etaMin);
+            renderTrackCard();
+          }
+          return;
+        }
+        if (!state.watchedId) return;
         const v = state.vehicles.find(item => item.id === state.watchedId);
         if (!v) return;
         const { etaMin } = calcMetrics(v);
@@ -969,7 +1025,7 @@
       }
 
       // =========================================================
-      // 8. ENTUR SIRI-VM & GRAPHQL (ALLTID PÅ)
+      // 8. ENTUR SIRI-VM & GRAPHQL (ALLTID PÅ, 35s INTERVALL)
       // =========================================================
       function updateSourceBadge(mode) {
         const badge = document.getElementById('sourceBadge');
@@ -979,7 +1035,7 @@
         badge.style.padding = '2px 7px';
         if (mode === 'entur') {
           badge.textContent = 'Entur sanntid';
-          badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#10b981] text-[#022c22] border border-[#34d399]';
+          badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#14b8a6] text-[#032530] border border-[#5eead4]';
         } else {
           badge.textContent = 'Lokal reserve';
           badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/70 text-amber-200 border border-amber-500/50';
@@ -990,7 +1046,7 @@
         if (enturPollTimer) clearInterval(enturPollTimer);
         enturPollTimer = setInterval(() => {
           fetchEnturVehicles(false);
-        }, 15000);
+        }, 35000);
       }
 
       function siriText(val) {
@@ -1399,9 +1455,9 @@
         const meta = TYPE_META[stop.type];
         let bodyHtml = '';
         if (loading) {
-          bodyHtml = '<div style="padding:6px 0;color:#64748b;font-size:11px;">Henter neste 5 avganger…</div>';
+          bodyHtml = '<div style="padding:6px 0;color:#cffafe;opacity:0.8;font-size:11px;">Henter neste 5 avganger…</div>';
         } else if (!arrivals || arrivals.length === 0) {
-          bodyHtml = '<div style="padding:6px 0;color:#64748b;font-size:11px;">Ingen avganger funnet.</div>';
+          bodyHtml = '<div style="padding:6px 0;color:#cffafe;opacity:0.8;font-size:11px;">Ingen avganger funnet.</div>';
         } else {
           const rows = arrivals.map((a, idx) => {
             const am = TYPE_META[a.type] || meta;
@@ -1409,35 +1465,84 @@
             const etaText = etaRounded <= 0 ? 'Nå' : etaRounded + ' min';
             const timeText = formatShortClock(a.timeMs);
             const isNext = idx === 0;
+            const isWatched =
+              state.watchedDeparture &&
+              state.watchedDeparture.stopId === stop.id &&
+              state.watchedDeparture.line === a.line &&
+              Math.abs(state.watchedDeparture.timeMs - a.timeMs) < 60000;
             const dot = a.realtime
-              ? '<span title="Sanntid" style="display:inline-block;width:6px;height:6px;border-radius:999px;background:#10b981;margin-right:3px;vertical-align:middle;"></span>'
+              ? '<span title="Sanntid" style="display:inline-block;width:6px;height:6px;border-radius:999px;background:#2dd4bf;margin-right:3px;vertical-align:middle;"></span>'
               : '';
             return (
-              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:' + (isNext ? '5px 6px' : '3px 4px') + ';border-radius:6px;' +
-              (isNext ? 'background:#ecfdf5;border:1px solid #6ee7b7;margin-bottom:4px;' : 'border-bottom:1px solid #f1f5f9;') + '">' +
+              '<div class="stop-dep-row" data-dep-idx="' + idx + '" title="Trykk for å sette varsel på denne avgangen" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:' + (isNext ? '5px 6px' : '4px 5px') + ';border-radius:8px;' +
+              (isWatched
+                ? 'background:#0b5d70;border:1px solid #5eead4;margin-bottom:4px;'
+                : (isNext ? 'background:#064452;border:1px solid #14b8a6;margin-bottom:4px;' : 'border-bottom:1px solid rgba(56,189,248,0.16);')) + '">' +
               '<div style="display:flex;align-items:center;gap:5px;min-width:0;">' +
               '<span style="display:inline-block;padding:1px 5px;border-radius:4px;background:' + am.color + ';color:#fff;font-weight:800;font-size:10px;white-space:nowrap;">' + a.line + '</span>' +
-              '<span style="font-size:11px;font-weight:' + (isNext ? '700' : '500') + ';color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;">' + a.dest + '</span>' +
+              '<span style="font-size:11px;font-weight:' + (isNext ? '700' : '500') + ';color:#f0fdfa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;">' + a.dest + '</span>' +
               '</div>' +
-              '<div style="text-align:right;white-space:nowrap;flex-shrink:0;">' +
-              '<span style="font-weight:' + (isNext ? '800' : '700') + ';font-size:' + (isNext ? '11.5px' : '10.5px') + ';color:' + (isNext ? '#047857' : '#334155') + ';">' + dot + etaText + '</span>' +
-              '<span style="font-size:9.5px;color:#64748b;margin-left:4px;">' + timeText + '</span>' +
+              '<div style="display:flex;align-items:center;gap:5px;white-space:nowrap;flex-shrink:0;">' +
+              '<div style="text-align:right;line-height:1.15;">' +
+              '<div style="font-weight:' + (isNext ? '800' : '700') + ';font-size:' + (isNext ? '11px' : '10.5px') + ';color:' + (isNext ? '#5eead4' : '#cffafe') + ';">' + dot + etaText + '</div>' +
+              '<div style="font-size:9px;color:#cffafe;opacity:0.75;">' + timeText + '</div>' +
+              '</div>' +
+              '<button type="button" data-dep-idx="' + idx + '" style="padding:2px 6px;border-radius:999px;border:1px solid ' + (isWatched ? '#5eead4' : '#14b8a6') + ';background:' + (isWatched ? '#053c47' : '#14b8a6') + ';color:' + (isWatched ? '#5eead4' : '#032530') + ';font-size:9.5px;font-weight:700;cursor:pointer;white-space:nowrap;">' + (isWatched ? 'Aktiv' : 'Varsle') + '</button>' +
               '</div>' +
               '</div>'
             );
           });
           bodyHtml =
-            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:3px;">Neste 5 avganger ved ' + stop.name + '</div>' +
+            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#38bdf8;margin-bottom:4px;">Neste 5 avganger ved ' + stop.name + ' (trykk for varsel)</div>' +
             rows.join('');
         }
         return (
-          '<div style="font-size:12px;line-height:1.35;min-width:230px;">' +
+          '<div style="font-size:12px;line-height:1.35;min-width:250px;color:#f0fdfa;">' +
           '<div style="font-weight:800;font-size:12.5px;">' + meta.icon + ' ' + stop.name + '</div>' +
-          '<div style="font-size:10.5px;color:#64748b;margin-bottom:6px;">' + meta.label + 'stopp • ' + formatDist(distKm) + ' unna</div>' +
+          '<div style="font-size:10.5px;color:#cffafe;opacity:0.8;margin-bottom:6px;">' + meta.label + 'stopp • ' + formatDist(distKm) + ' unna</div>' +
           bodyHtml +
-          (sourceLabel ? '<div style="margin-top:5px;font-size:9.5px;color:#94a3b8;">Kilde: ' + sourceLabel + '</div>' : '') +
+          (sourceLabel ? '<div style="margin-top:5px;font-size:9.5px;color:#cffafe;opacity:0.65;">Kilde: ' + sourceLabel + '</div>' : '') +
           '</div>'
         );
+      }
+
+      function bindStopPopupDepartureClicks(circle, stop, arrivals) {
+        const popupEl = circle.getPopup() && circle.getPopup().getElement();
+        if (!popupEl || !arrivals || arrivals.length === 0) return;
+        popupEl.querySelectorAll('[data-dep-idx]').forEach(el => {
+          el.onclick = function (ev) {
+            ev.stopPropagation();
+            const idx = Number(el.getAttribute('data-dep-idx'));
+            const dep = arrivals[idx];
+            if (!dep) return;
+            watchStopDeparture(stop, dep);
+            circle.closePopup();
+          };
+        });
+      }
+
+      function watchStopDeparture(stop, dep) {
+        const meta = TYPE_META[dep.type] || TYPE_META[stop.type] || TYPE_META.bus;
+        state.watchedId = null;
+        state.watchedAlerted = false;
+        state.watchedDeparture = {
+          stopId: stop.id,
+          stopName: stop.name,
+          stopLat: stop.lat,
+          stopLng: stop.lng,
+          type: dep.type || stop.type,
+          line: dep.line,
+          dest: dep.dest,
+          timeMs: dep.timeMs,
+          realtime: Boolean(dep.realtime),
+        };
+        renderAll();
+        showToast(
+          'Varsel aktivert',
+          meta.icon + ' ' + meta.label + ' ' + dep.line + ' til ' + dep.dest + ' fra ' + stop.name + ' (≤ ' + state.thresholdMin + ' min).',
+          'info'
+        );
+        checkAlerts();
       }
 
       function updateStopTooltipVisibility() {
@@ -1478,7 +1583,7 @@
               interactive: true,
             });
 
-            circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 300 });
+            circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 320 });
 
             const tooltip = circle.getTooltip();
             if (tooltip) {
@@ -1497,10 +1602,12 @@
               if (!circle.isPopupOpen()) return;
               if (liveCalls && liveCalls.length > 0) {
                 circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
+                bindStopPopupDepartureClicks(circle, s, liveCalls);
                 return;
               }
               const est = computeVehicleEtasForStop(s, 5);
               circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
+              bindStopPopupDepartureClicks(circle, s, est);
             });
 
             stopMarkers.set(s.id, circle);
@@ -1518,12 +1625,12 @@
       function buildVehiclePopupHtml(v, distKm, etaMin, nextStop) {
         const meta = TYPE_META[v.type];
         return (
-          '<div style="font-size:12px;line-height:1.45;min-width:190px;">' +
+          '<div style="font-size:12px;line-height:1.45;min-width:190px;color:#f0fdfa;">' +
           '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">' + meta.icon + ' ' + meta.label + ' ' + v.line + '</div>' +
-          '<div style="color:#475569;margin-bottom:6px;">' + v.dest + '</div>' +
-          '<div>Avstand: <strong>' + formatDist(distKm) + '</strong> • ETA: <strong>' + Math.max(1, Math.round(etaMin)) + ' min</strong></div>' +
-          '<div style="font-size:11px;color:#475569;margin-top:2px;">Neste stopp: <strong>' + nextStop + '</strong></div>' +
-          '<div style="margin-top:4px;font-size:11px;color:#64748b;">Sist GPS: <strong>' + formatGpsAge(v.lastUpdated) + '</strong></div>' +
+          '<div style="color:#cffafe;opacity:0.85;margin-bottom:6px;">' + v.dest + '</div>' +
+          '<div>Avstand: <strong>' + formatDist(distKm) + '</strong> • ETA: <strong style="color:#5eead4;">' + Math.max(1, Math.round(etaMin)) + ' min</strong></div>' +
+          '<div style="font-size:11px;color:#cffafe;margin-top:2px;">Neste stopp: <strong>' + nextStop + '</strong></div>' +
+          '<div style="margin-top:4px;font-size:11px;color:#cffafe;opacity:0.75;">Sist GPS: <strong>' + formatGpsAge(v.lastUpdated) + '</strong></div>' +
           '</div>'
         );
       }
@@ -1589,24 +1696,24 @@
           btn.className =
             'w-full text-left p-2 rounded-lg border flex items-center justify-between gap-2 transition ' +
             (isWatched
-              ? 'bg-emerald-900/90 border-emerald-400'
-              : 'bg-[#064e3b]/55 hover:bg-[#065f46]/80 border-[#047857]/60');
+              ? 'bg-[#0b5d70]/90 border-[#5eead4]'
+              : 'bg-[#053c47]/65 hover:bg-[#084c5c]/85 border-[#0b5d70]/70');
           btn.innerHTML =
             '<div class="flex items-center gap-2 min-w-0">' +
             '<span class="px-1.5 py-0.5 rounded text-white text-[10px] font-extrabold shrink-0 ' + meta.badgeBg + '">' +
             meta.icon + ' ' + v.line +
             '</span>' +
             '<div class="min-w-0">' +
-            '<div class="text-[11px] font-bold truncate text-[#ecfdf5]">' + v.dest + '</div>' +
-            '<div class="text-[10px] text-[#d1fae5]/80">' + meta.label + ' • ' + formatDist(distKm) + '</div>' +
-            '<div class="text-[9.5px] text-emerald-300/85 truncate">Neste stopp: ' + nextStop + '</div>' +
-            '<div class="text-[9.5px] text-[#d1fae5]/65 tabular-nums">Sist GPS: ' + formatGpsAge(v.lastUpdated) + '</div>' +
+            '<div class="text-[11px] font-bold truncate text-[#f0fdfa]">' + v.dest + '</div>' +
+            '<div class="text-[10px] text-[#cffafe]/80">' + meta.label + ' • ' + formatDist(distKm) + '</div>' +
+            '<div class="text-[9.5px] text-[#38bdf8] truncate">Neste stopp: ' + nextStop + '</div>' +
+            '<div class="text-[9.5px] text-[#cffafe]/65 tabular-nums">Sist GPS: ' + formatGpsAge(v.lastUpdated) + '</div>' +
             '</div>' +
             '</div>' +
             '<div class="text-right shrink-0">' +
-            '<div class="text-[11.5px] font-extrabold tabular-nums ' + (etaMin <= state.thresholdMin ? 'text-red-400' : 'text-emerald-300') + '">' +
+            '<div class="text-[11.5px] font-extrabold tabular-nums ' + (etaMin <= state.thresholdMin ? 'text-red-400' : 'text-[#2dd4bf]') + '">' +
             Math.max(1, Math.round(etaMin)) + ' min</div>' +
-            '<div class="text-[9px] text-[#d1fae5]/65">' + (isWatched ? 'Overvåkes' : 'Varsle meg') + '</div>' +
+            '<div class="text-[9px] text-[#cffafe]/65">' + (isWatched ? 'Overvåkes' : 'Varsle meg') + '</div>' +
             '</div>';
           btn.onclick = () => selectVehicle(v.id, true);
           listEl.appendChild(btn);
@@ -1615,6 +1722,38 @@
 
       function renderTrackCard() {
         const card = document.getElementById('trackCard');
+        if (state.watchedDeparture) {
+          const dep = state.watchedDeparture;
+          const meta = TYPE_META[dep.type] || TYPE_META.bus;
+          const distKm = (dep.stopLat != null && dep.stopLng != null)
+            ? haversineKm(state.userPos.lat, state.userPos.lng, dep.stopLat, dep.stopLng)
+            : 0;
+          const etaMin = Math.max(0, (dep.timeMs - Date.now()) / 60000);
+          card.classList.remove('hidden');
+
+          const badge = document.getElementById('trackBadge');
+          badge.textContent = meta.icon + ' ' + dep.line;
+          badge.className = 'px-2.5 py-1 rounded-xl text-white font-extrabold text-sm shrink-0 ' + meta.badgeBg;
+          document.getElementById('trackType').textContent = meta.label + ' • Fra ' + dep.stopName;
+          document.getElementById('trackDest').textContent = dep.dest;
+          document.getElementById('trackGps').textContent =
+            (dep.realtime ? 'Sanntid' : 'Rutetid') + ' avgang kl. ' + formatShortClock(dep.timeMs);
+          document.getElementById('trackDist').textContent = formatDist(distKm);
+          document.getElementById('trackEtaLabel').textContent = 'ETA ved ' + dep.stopName;
+          document.getElementById('trackEta').textContent = Math.round(etaMin) <= 0 ? 'Nå' : Math.round(etaMin) + ' min';
+          document.getElementById('thresholdVal').textContent = state.thresholdMin;
+
+          const status = document.getElementById('trackStatus');
+          if (state.watchedAlerted) {
+            status.textContent = 'Varsel utløst!';
+            status.className = 'font-bold text-red-400';
+          } else {
+            status.textContent = 'Overvåker avgang (≤ ' + state.thresholdMin + ' min)…';
+            status.className = 'font-semibold text-teal-300';
+          }
+          return;
+        }
+
         if (!state.watchedId) {
           card.classList.add('hidden');
           return;
@@ -1645,7 +1784,7 @@
           status.className = 'font-bold text-red-400';
         } else {
           status.textContent = 'Overvåker (≤ ' + state.thresholdMin + ' min)…';
-          status.className = 'font-semibold text-emerald-300';
+          status.className = 'font-semibold text-teal-300';
         }
       }
 
@@ -1657,6 +1796,7 @@
       }
 
       function selectVehicle(id, pan) {
+        state.watchedDeparture = null;
         state.watchedId = id;
         state.watchedAlerted = false;
         const v = state.vehicles.find(item => item.id === id);
@@ -1787,8 +1927,8 @@
             b.className =
               'filter-chip flex-1 py-1 rounded-full text-[10.5px] transition ' +
               (active
-                ? 'font-bold bg-[#10b981] text-[#022c22] border border-[#34d399]'
-                : 'font-semibold bg-[#064e3b] text-[#d1fae5] border border-[#047857] hover:bg-[#065f46]');
+                ? 'font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4]'
+                : 'font-semibold bg-[#053c47] text-[#cffafe] border border-[#0b5d70] hover:bg-[#084c5c]');
           });
           renderAll();
         };
@@ -1796,6 +1936,7 @@
 
       document.getElementById('btnCloseTrack').onclick = function () {
         state.watchedId = null;
+        state.watchedDeparture = null;
         state.watchedAlerted = false;
         renderAll();
       };
@@ -1835,6 +1976,7 @@
 
       setInterval(() => advanceSimVehicles(false), 5000);
       setInterval(() => {
+        checkAlerts();
         renderList();
         renderTrackCard();
       }, 1000);
