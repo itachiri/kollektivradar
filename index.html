@@ -1585,10 +1585,14 @@
           badge.textContent = 'Entur sanntid';
           badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#14b8a6] text-[#032530] border border-[#5eead4]';
         } else {
+          const isTimeout = pollCountdown >= 90;
+          const displaySec = Math.min(90, pollCountdown);
           badge.innerHTML =
             '<span class="badge-spinner" aria-hidden="true"></span>' +
-            'Henter data… <span class="tabular-nums font-bold text-[#5eead4]">' + pollCountdown + 's</span>';
-          badge.className = 'inline-flex items-center font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]';
+            'Henter data… <span class="tabular-nums font-bold ' + (isTimeout ? 'text-white' : 'text-[#5eead4]') + '">' + displaySec + 's</span>';
+          badge.className = isTimeout
+            ? 'inline-flex items-center font-semibold rounded-full whitespace-nowrap shrink-0 bg-red-600/90 text-white border border-red-400'
+            : 'inline-flex items-center font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]';
         }
       }
 
@@ -1597,7 +1601,9 @@
         if (pollCountdownTimer) clearInterval(pollCountdownTimer);
         pollCountdown = 0;
         pollCountdownTimer = setInterval(() => {
-          pollCountdown += 1;
+          if (pollCountdown < 90) {
+            pollCountdown += 1;
+          }
           if (state.dataSource !== 'entur') {
             updateSourceBadge('loading');
           }
@@ -1708,6 +1714,7 @@
           if (succeeded.length === 0) throw new Error('Ingen datasett svarte fra Entur');
 
           const wrappedActivities = succeeded.reduce((acc, r) => acc.concat(r.value), []);
+          const prevById = new Map(state.vehicles.map(v => [v.id, v]));
           const lineRefs = wrappedActivities
             .map(item => siriText(item.act.MonitoredVehicleJourney && item.act.MonitoredVehicleJourney.LineRef))
             .filter(Boolean);
@@ -1791,6 +1798,22 @@
                   ? (lineRefUpper.includes('GOA') ? 'Sørtoget / Jærbanen' : 'Jærbanen')
                   : 'Ukjent destinasjon');
 
+              const nextLat = Number(loc.Latitude);
+              const nextLng = Number(loc.Longitude);
+              const prev = prevById.get(vehicleId);
+              let dLat = 0;
+              let dLng = 0;
+              if (prev) {
+                const rawDLat = nextLat - prev.lat;
+                const rawDLng = nextLng - prev.lng;
+                const movedKm = haversineKm(prev.lat, prev.lng, nextLat, nextLng);
+                // Only keep realistic step vectors (ignore GPS jumps > 1.5 km)
+                if (movedKm > 0.003 && movedKm < 1.5) {
+                  dLat = rawDLat;
+                  dLng = rawDLng;
+                }
+              }
+
               return {
                 id: vehicleId,
                 type,
@@ -1798,8 +1821,10 @@
                 dest,
                 nextStop,
                 nextStopTimeMs: (nextStopTimeMs && !isNaN(nextStopTimeMs)) ? nextStopTimeMs : null,
-                lat: Number(loc.Latitude),
-                lng: Number(loc.Longitude),
+                lat: nextLat,
+                lng: nextLng,
+                dLat,
+                dLng,
                 speedKmh: TYPE_META[type].speedKmh,
                 lastUpdated: isNaN(recordedMs) ? Date.now() : recordedMs,
               };
@@ -2399,7 +2424,63 @@
       }
 
       function advanceSimVehicles(manualRefresh) {
-        // Simulation disabled: keep last received Entur real-time data on screen
+        // Gently nudge vehicles along their last observed direction while fetching
+      }
+
+      function nudgeVehiclesWhileFetching() {
+        if (state.vehicles.length === 0) return;
+        // Gently nudge vehicles toward their next stop / destination for up to ~25s while waiting
+        if (pollCountdown > 25) return;
+        state.vehicles.forEach(v => {
+          const m = vehicleMarkers.get(v.id);
+          if (!m) return;
+          const cur = m.getLatLng();
+
+          // Keep buses strictly on the road by only nudging along their observed GPS movement vector
+          if (v.type === 'bus') {
+            if (v.dLat || v.dLng) {
+              animateVehicleMarker(v.id, m, cur.lat + v.dLat * 0.0025, cur.lng + v.dLng * 0.0025, 950);
+            }
+            return;
+          }
+
+          // 1. Prefer moving toward the vehicle's actual next stop coordinates (trains & ferries)
+          let target = null;
+          if (v.nextStop) {
+            const nameLower = v.nextStop.toLowerCase();
+            target = transitStops.find(s => s.name && s.name.toLowerCase() === nameLower) || null;
+          }
+          // 2. Fallback: nearest matching stop in transitStops
+          if (!target) {
+            const nearest = findNearestStop(v);
+            if (nearest && nearest.stop) target = nearest.stop;
+          }
+
+          if (target) {
+            const dLatToStop = target.lat - cur.lat;
+            const dLngToStop = target.lng - cur.lng;
+            const distKm = haversineKm(cur.lat, cur.lng, target.lat, target.lng);
+            // Stop nudging once very close (< 25 m) or ignore unrealistic jumps (> 5 km)
+            if (distKm > 0.025 && distKm < 5) {
+              const speedKmh = v.speedKmh || TYPE_META[v.type].speedKmh;
+              const stepKm = speedKmh / 3600; // km per second
+              const frac = Math.min(0.015, (stepKm / distKm) * 0.07);
+              animateVehicleMarker(
+                v.id,
+                m,
+                cur.lat + dLatToStop * frac,
+                cur.lng + dLngToStop * frac,
+                950
+              );
+              return;
+            }
+          }
+
+          // 3. Last-resort fallback: continue along last observed GPS vector
+          if (v.dLat || v.dLng) {
+            animateVehicleMarker(v.id, m, cur.lat + v.dLat * 0.0025, cur.lng + v.dLng * 0.0025, 950);
+          }
+        });
       }
 
       // =========================================================
@@ -3049,6 +3130,9 @@
       fetchNearbyEnturStops(true, false);
 
       setInterval(() => {
+        if (state.dataSource !== 'entur') {
+          nudgeVehiclesWhileFetching();
+        }
         checkAlerts();
         renderList();
         renderTrackCard();
