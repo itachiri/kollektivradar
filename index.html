@@ -92,12 +92,23 @@
       font-style: italic;
       font-weight: 700;
       font-size: clamp(17px, 4vw, 22px);
-      line-height: 1.15;
+      line-height: 1.1;
       color: var(--text-light);
       text-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
       white-space: nowrap;
       flex-shrink: 0;
       letter-spacing: 0.01em;
+    }
+
+    .app-subtitle {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 9px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: 0.06em;
+      color: var(--accent-aqua);
+      opacity: 0.85;
+      margin-top: 1px;
     }
 
     /* Delicate decorative flower accents for #topbar (non-blocking) */
@@ -573,7 +584,10 @@
         <ellipse cx="16.3" cy="16.3" rx="2.5" ry="4" transform="rotate(-45 16.3 16.3)" fill="#38bdf8" opacity="0.75"/>
         <circle cx="12" cy="12" r="2.7" fill="#fde68a"/>
       </svg>
-      <span class="app-title">Rosalina-KollektivApp</span>
+      <div class="flex flex-col leading-none shrink-0">
+        <span class="app-title">Rosalina-KollektivApp</span>
+        <span class="app-subtitle">by Italo</span>
+      </div>
       <span id="sourceBadge" style="font-size:10px;padding:2px 8px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]">
         Henter data...
       </span>
