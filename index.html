@@ -1586,7 +1586,7 @@
           badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#14b8a6] text-[#032530] border border-[#5eead4]';
         } else {
           const isTimeout = pollCountdown >= 90;
-          const displaySec = Math.min(90, pollCountdown);
+          const displaySec = Math.max(0, Math.min(90, pollCountdown));
           badge.innerHTML =
             '<span class="badge-spinner" aria-hidden="true"></span>' +
             'Henter data… <span class="tabular-nums font-bold ' + (isTimeout ? 'text-white' : 'text-[#5eead4]') + '">' + displaySec + 's</span>';
@@ -1601,12 +1601,14 @@
         if (pollCountdownTimer) clearInterval(pollCountdownTimer);
         pollCountdown = 0;
         pollCountdownTimer = setInterval(() => {
+          if (state.dataSource === 'entur') {
+            pollCountdown = 0;
+            return;
+          }
           if (pollCountdown < 90) {
             pollCountdown += 1;
           }
-          if (state.dataSource !== 'entur') {
-            updateSourceBadge('loading');
-          }
+          updateSourceBadge('loading');
         }, 1000);
         enturPollTimer = setInterval(() => {
           fetchEnturVehicles(false);
@@ -1683,7 +1685,7 @@
 
       async function fetchEnturDataset(datasetId) {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 5000);
+        const timeout = setTimeout(() => controller.abort(), 12000);
         try {
           const res = await fetch(ENTUR_VM_BASE_URL + '?datasetId=' + encodeURIComponent(datasetId), {
             method: 'GET',
@@ -1701,12 +1703,15 @@
           return list.map(act => ({ act, datasetId }));
         } catch (err) {
           clearTimeout(timeout);
+          console.warn('Entur dataset fetch failed:', datasetId, err);
           throw err;
         }
       }
 
       async function fetchEnturVehicles(manualRefresh) {
-        pollCountdown = 0;
+        if (manualRefresh) {
+          pollCountdown = 0;
+        }
         updateSourceBadge('loading');
         try {
           const results = await Promise.allSettled(ENTUR_DATASETS.map(fetchEnturDataset));
@@ -1718,8 +1723,7 @@
           const lineRefs = wrappedActivities
             .map(item => siriText(item.act.MonitoredVehicleJourney && item.act.MonitoredVehicleJourney.LineRef))
             .filter(Boolean);
-          await resolveLinePublicCodes(lineRefs);
-
+          resolveLinePublicCodes(lineRefs).catch(() => {});
           const seenIds = new Set();
           const parsed = wrappedActivities
             .map((item, idx) => {
@@ -1842,6 +1846,7 @@
             showToast('Entur oppdatert', parsed.length + ' kjøretøy hentet i sanntid.', 'info');
           }
         } catch (err) {
+          console.warn('fetchEnturVehicles error:', err);
           // Keep existing state.vehicles untouched on screen until the next successful update
           updateSourceBadge('loading');
           if (manualRefresh) {
@@ -2427,24 +2432,74 @@
         // Gently nudge vehicles along their last observed direction while fetching
       }
 
+      const busRoadPathCache = new Map();
+      const busRoadPathPending = new Set();
+      let busRoadFetchInFlight = 0;
+
+      async function ensureBusRoadPath(v, target) {
+        if (!v || !target) return;
+        const key = v.id + '|' + target.name;
+        if (busRoadPathCache.has(key) || busRoadPathPending.has(key)) return;
+        // Limit concurrent background route lookups to avoid rate limits
+        if (busRoadFetchInFlight >= 2) return;
+
+        busRoadPathPending.add(key);
+        busRoadFetchInFlight += 1;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const query =
+            'query($from: Location!, $to: Location!) {' +
+            '  trip(from: $from, to: $to, numTripPatterns: 1, modes: { transportModes: [{ transportMode: bus }] }) {' +
+            '    tripPatterns { legs { pointsOnLink { points } } }' +
+            '  }' +
+            '}';
+          const res = await fetch(ENTUR_GRAPHQL_URL, {
+            method: 'POST',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              query,
+              variables: {
+                from: { coordinates: { latitude: v.lat, longitude: v.lng } },
+                to: { coordinates: { latitude: target.lat, longitude: target.lng } }
+              }
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const json = await res.json();
+          const patterns = (json && json.data && json.data.trip && json.data.trip.tripPatterns) || [];
+          const legs = (patterns[0] && patterns[0].legs) || [];
+          let pts = [];
+          legs.forEach(leg => {
+            const encoded = leg.pointsOnLink && leg.pointsOnLink.points;
+            if (encoded) pts = pts.concat(decodePolyline(encoded));
+          });
+          busRoadPathCache.set(key, pts.length >= 2 ? { points: pts, idx: 0 } : null);
+        } catch (err) {
+          clearTimeout(timeout);
+          busRoadPathCache.set(key, null);
+        } finally {
+          busRoadPathPending.delete(key);
+          busRoadFetchInFlight = Math.max(0, busRoadFetchInFlight - 1);
+        }
+      }
+
       function nudgeVehiclesWhileFetching() {
         if (state.vehicles.length === 0) return;
-        // Gently nudge vehicles toward their next stop / destination for up to ~25s while waiting
-        if (pollCountdown > 25) return;
+        // Keep nudging smoothly while waiting for fresh Entur data
         state.vehicles.forEach(v => {
           const m = vehicleMarkers.get(v.id);
           if (!m) return;
           const cur = m.getLatLng();
 
-          // Keep buses strictly on the road by only nudging along their observed GPS movement vector
-          if (v.type === 'bus') {
-            if (v.dLat || v.dLng) {
-              animateVehicleMarker(v.id, m, cur.lat + v.dLat * 0.0025, cur.lng + v.dLng * 0.0025, 950);
-            }
-            return;
-          }
-
-          // 1. Prefer moving toward the vehicle's actual next stop coordinates (trains & ferries)
+          // 1. Prefer moving toward the vehicle's actual next stop coordinates
           let target = null;
           if (v.nextStop) {
             const nameLower = v.nextStop.toLowerCase();
@@ -2456,6 +2511,50 @@
             if (nearest && nearest.stop) target = nearest.stop;
           }
 
+          // For buses: strictly follow the actual road polyline to the next stop
+          if (v.type === 'bus') {
+            if (!target) return;
+            const distToTarget = haversineKm(cur.lat, cur.lng, target.lat, target.lng);
+            // If the bus is already at the stop (<= 35 m) or unrealistically far (> 5 km), do not move
+            if (distToTarget <= 0.035 || distToTarget >= 5) return;
+
+            const key = v.id + '|' + target.name;
+            const cached = busRoadPathCache.get(key);
+            if (cached && cached.points && cached.points.length >= 2) {
+              let idx = cached.idx || 0;
+              while (idx < cached.points.length - 1) {
+                const pt = cached.points[idx];
+                if (haversineKm(cur.lat, cur.lng, pt[0], pt[1]) < 0.015) {
+                  idx += 1;
+                } else {
+                  break;
+                }
+              }
+              cached.idx = idx;
+              const nextPt = cached.points[idx];
+              const segDist = haversineKm(cur.lat, cur.lng, nextPt[0], nextPt[1]);
+              if (segDist > 0.002) {
+                const speedKmh = v.speedKmh || TYPE_META.bus.speedKmh;
+                const stepKm = (speedKmh / 3600) * 1.2;
+                const frac = Math.min(1, stepKm / segDist);
+                animateVehicleMarker(
+                  v.id,
+                  m,
+                  cur.lat + (nextPt[0] - cur.lat) * frac,
+                  cur.lng + (nextPt[1] - cur.lng) * frac,
+                  950
+                );
+              }
+            } else if (!busRoadPathCache.has(key)) {
+              ensureBusRoadPath(v, target);
+            }
+            // Safe fallback: nudge gently along last observed road GPS vector while polyline loads
+            if (v.dLat || v.dLng) {
+              animateVehicleMarker(v.id, m, cur.lat + v.dLat * 0.03, cur.lng + v.dLng * 0.03, 950);
+            }
+            return;
+          }
+
           if (target) {
             const dLatToStop = target.lat - cur.lat;
             const dLngToStop = target.lng - cur.lng;
@@ -2464,7 +2563,7 @@
             if (distKm > 0.025 && distKm < 5) {
               const speedKmh = v.speedKmh || TYPE_META[v.type].speedKmh;
               const stepKm = speedKmh / 3600; // km per second
-              const frac = Math.min(0.015, (stepKm / distKm) * 0.07);
+              const frac = Math.min(0.1, (stepKm / distKm) * 0.5);
               animateVehicleMarker(
                 v.id,
                 m,
@@ -2478,7 +2577,7 @@
 
           // 3. Last-resort fallback: continue along last observed GPS vector
           if (v.dLat || v.dLng) {
-            animateVehicleMarker(v.id, m, cur.lat + v.dLat * 0.0025, cur.lng + v.dLng * 0.0025, 950);
+            animateVehicleMarker(v.id, m, cur.lat + v.dLat * 0.03, cur.lng + v.dLng * 0.03, 950);
           }
         });
       }
@@ -3130,9 +3229,7 @@
       fetchNearbyEnturStops(true, false);
 
       setInterval(() => {
-        if (state.dataSource !== 'entur') {
-          nudgeVehiclesWhileFetching();
-        }
+        nudgeVehiclesWhileFetching();
         checkAlerts();
         renderList();
         renderTrackCard();
