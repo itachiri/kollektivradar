@@ -238,6 +238,42 @@
       box-shadow: 0 14px 32px rgba(3, 37, 48, 0.52);
     }
 
+    #plannerPanel {
+      position: fixed;
+      top: calc(var(--topbar-h, 58px) + 12px);
+      left: 10px;
+      width: min(320px, calc(100vw - 20px));
+      max-height: calc(100dvh - var(--topbar-h, 58px) - 24px);
+      overflow-y: auto;
+      z-index: 1120;
+    }
+
+    .planner-suggest {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      margin-top: 2px;
+      background: rgba(3, 37, 48, 0.96);
+      border: 1px solid rgba(94, 234, 212, 0.35);
+      border-radius: 10px;
+      z-index: 1250;
+      max-height: 160px;
+      overflow-y: auto;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .planner-suggest button {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      color: var(--text-light);
+      border-bottom: 1px solid rgba(94, 234, 212, 0.12);
+    }
+    .planner-suggest button:last-child { border-bottom: none; }
+    .planner-suggest button:hover { background: rgba(20, 184, 166, 0.25); }
+
     /* Reusable Dark Blue-Teal Glassmorphic Surfaces */
     .glass-panel {
       background: rgba(3, 37, 48, 0.62);
@@ -544,6 +580,7 @@
     </div>
     <div class="topbar-right">
       <button id="btnMapStyleToggle" type="button" title="Velg karttype" aria-expanded="false" aria-controls="mapStyleDropdown" class="icon-btn">🗺️</button>
+      <button id="btnOpenPlanner" type="button" title="Reiseplanlegger" class="pill-btn">Reise</button>
       <button id="btnOpenPos" type="button" title="Min posisjon" class="pill-btn">Min posisjon</button>
       <button id="btnRefreshNow" type="button" title="Oppdater nå" class="icon-btn">↻</button>
       <button id="btnTheme" type="button" title="Bytt lyst/mørkt kart" class="icon-btn">
@@ -584,6 +621,70 @@
 
     <div id="vehicleList" class="flex-1 overflow-y-auto slim-scroll p-2 space-y-1.5"></div>
   </aside>
+
+  <!-- Journey Planner Panel -->
+  <section id="plannerPanel" class="hidden glass-panel rounded-2xl p-3 slim-scroll">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-bold text-[12px] flex items-center gap-1.5 text-[#f0fdfa]">
+        🧭 Reiseplanlegger
+      </h3>
+      <button id="btnClosePlanner" type="button" class="w-6 h-6 rounded-full flex items-center justify-center bg-[#053c47] hover:bg-[#084c5c] border border-[#0d6073] text-[#f0fdfa] text-sm leading-none" title="Lukk panel">×</button>
+    </div>
+
+    <!-- From input -->
+    <div class="relative mb-2">
+      <div class="flex items-center justify-between mb-0.5">
+        <label for="plannerFromInput" class="text-[9.5px] font-semibold text-[#ccfbf1]/85">Fra</label>
+        <div class="flex gap-1">
+          <button type="button" data-from-preset="user" class="text-[9px] font-bold text-[#5eead4] hover:underline">Min pos</button>
+          <button type="button" data-from-preset="home" class="text-[9px] font-bold text-[#38bdf8] hover:underline">Hjem</button>
+          <button type="button" data-from-preset="work" class="text-[9px] font-bold text-amber-300 hover:underline">Jobb</button>
+        </div>
+      </div>
+      <input id="plannerFromInput" type="text" placeholder="Søk stoppested eller sted…" autocomplete="off"
+        class="w-full px-2.5 py-1.5 text-[11px] rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+      <div id="plannerFromSuggest" class="planner-suggest hidden slim-scroll"></div>
+    </div>
+
+    <!-- To input -->
+    <div class="relative mb-2">
+      <div class="flex items-center justify-between mb-0.5">
+        <label for="plannerToInput" class="text-[9.5px] font-semibold text-[#ccfbf1]/85">Til</label>
+        <div class="flex gap-1">
+          <button type="button" data-to-preset="user" class="text-[9px] font-bold text-[#5eead4] hover:underline">Min pos</button>
+          <button type="button" data-to-preset="home" class="text-[9px] font-bold text-[#38bdf8] hover:underline">Hjem</button>
+          <button type="button" data-to-preset="work" class="text-[9px] font-bold text-amber-300 hover:underline">Jobb</button>
+        </div>
+      </div>
+      <input id="plannerToInput" type="text" placeholder="Søk buss- eller togstopp…" autocomplete="off"
+        class="w-full px-2.5 py-1.5 text-[11px] rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+      <div id="plannerToSuggest" class="planner-suggest hidden slim-scroll"></div>
+    </div>
+
+    <!-- Time mode toggle -->
+    <div class="flex items-center gap-1 mb-2">
+      <button type="button" data-timemode="now" class="planner-time-btn flex-1 py-1 rounded-full text-[10px] font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4] transition">Nå</button>
+      <button type="button" data-timemode="depart" class="planner-time-btn flex-1 py-1 rounded-full text-[10px] font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c] transition">Start</button>
+      <button type="button" data-timemode="arrive" class="planner-time-btn flex-1 py-1 rounded-full text-[10px] font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c] transition">Ankomst</button>
+    </div>
+
+    <div id="plannerDateTimeWrap" class="hidden mb-2">
+      <input id="plannerDateTime" type="datetime-local"
+        class="w-full px-2.5 py-1 text-[10.5px] rounded-lg bg-[#053c47] text-[#f0fdfa] border border-[#0d6073] focus:border-[#38bdf8] focus:outline-none" />
+    </div>
+
+    <div class="flex gap-1.5 mb-2">
+      <button id="btnPlanJourney" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg font-bold text-[11px] bg-[#14b8a6] hover:bg-[#2dd4bf] text-[#032530] transition">
+        Planlegg reise
+      </button>
+      <button id="btnClearRoute" type="button" class="hidden py-1.5 px-2.5 rounded-lg font-semibold text-[10.5px] bg-[#053c47] hover:bg-[#084c5c] text-[#ccfbf1] border border-[#0d6073] transition">
+        Fjern
+      </button>
+    </div>
+
+    <div id="plannerStatus" class="hidden text-[10px] text-[#ccfbf1]/85 mb-2"></div>
+    <div id="plannerResults" class="space-y-1.5"></div>
+  </section>
 
   <!-- Position Management Panel ("Min posisjon", Hjem, Jobb) -->
   <section id="posPanel" class="hidden glass-panel rounded-2xl p-3 slim-scroll">
@@ -1053,6 +1154,7 @@
 
       const stopLayer = L.layerGroup().addTo(map);
       const vehicleLayer = L.layerGroup().addTo(map);
+      const routeLayer = L.layerGroup().addTo(map);
       const stopMarkers = new Map();
       const vehicleMarkers = new Map();
       const markerAnims = new Map();
@@ -2452,6 +2554,349 @@
           showToast('Nettleservarsler', p === 'granted' ? 'Tillatelse gitt!' : 'Tillatelse ikke gitt.', 'info');
         });
       };
+
+      // =========================================================
+      // 9B. JOURNEY PLANNER (REISEPLANLEGGER)
+      // =========================================================
+      const ENTUR_AUTOCOMPLETE_URL = 'https://api.entur.io/geocoder/v1/autocomplete';
+      const plannerState = {
+        from: null,
+        to: null,
+        timeMode: 'now',
+        trips: [],
+      };
+
+      function getDefaultDateTimeLocal() {
+        const d = new Date(Date.now() + 15 * 60000);
+        const pad = n => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      function setPlannerFromPreset(preset) {
+        const input = document.getElementById('plannerFromInput');
+        if (preset === 'user') {
+          plannerState.from = { name: 'Min posisjon', lat: state.userPos.lat, lng: state.userPos.lng };
+          input.value = 'Min posisjon';
+        } else if (preset === 'home') {
+          plannerState.from = { name: state.housePos.name, lat: state.housePos.lat, lng: state.housePos.lng };
+          input.value = 'Hjem (' + state.housePos.name + ')';
+        } else if (preset === 'work') {
+          plannerState.from = { name: state.workPos.name, lat: state.workPos.lat, lng: state.workPos.lng };
+          input.value = state.workPos.name;
+        }
+        document.getElementById('plannerFromSuggest').classList.add('hidden');
+      }
+
+      function setPlannerToPreset(preset) {
+        const input = document.getElementById('plannerToInput');
+        if (preset === 'user') {
+          plannerState.to = { name: 'Min posisjon', lat: state.userPos.lat, lng: state.userPos.lng };
+          input.value = 'Min posisjon';
+        } else if (preset === 'home') {
+          plannerState.to = { name: state.housePos.name, lat: state.housePos.lat, lng: state.housePos.lng };
+          input.value = 'Hjem (' + state.housePos.name + ')';
+        } else if (preset === 'work') {
+          plannerState.to = { name: state.workPos.name, lat: state.workPos.lat, lng: state.workPos.lng };
+          input.value = state.workPos.name;
+        }
+        document.getElementById('plannerToSuggest').classList.add('hidden');
+      }
+
+      function bindPlannerAutocomplete(inputId, suggestId, field) {
+        const input = document.getElementById(inputId);
+        const box = document.getElementById(suggestId);
+        let debounceTimer = null;
+        if (!input || !box) return;
+
+        input.oninput = function () {
+          plannerState[field] = null;
+          const q = input.value.trim();
+          if (debounceTimer) clearTimeout(debounceTimer);
+          if (q.length < 2) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            return;
+          }
+          debounceTimer = setTimeout(async () => {
+            const results = await geocodeStops(q);
+            if (!results.length) {
+              box.classList.add('hidden');
+              return;
+            }
+            box.innerHTML = '';
+            results.forEach(item => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.textContent = item.name;
+              b.onclick = () => {
+                plannerState[field] = item;
+                input.value = item.name;
+                box.classList.add('hidden');
+              };
+              box.appendChild(b);
+            });
+            box.classList.remove('hidden');
+          }, 260);
+        };
+      }
+
+      function formatLegModeIcon(mode) {
+        const m = String(mode || '').toLowerCase();
+        if (m === 'rail') return '🚆';
+        if (m === 'bus' || m === 'coach') return '🚌';
+        if (m === 'water' || m === 'ferry') return '⛴️';
+        return '🚶';
+      }
+
+      // Decode Entur/Google encoded polyline string into [lat, lng] coordinates
+      function decodePolyline(encoded) {
+        if (!encoded || typeof encoded !== 'string') return [];
+        const points = [];
+        let index = 0;
+        let lat = 0;
+        let lng = 0;
+        while (index < encoded.length) {
+          let shift = 0;
+          let result = 0;
+          let b;
+          do {
+            b = encoded.charCodeAt(index++) - 63;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+          } while (b >= 0x20 && index < encoded.length);
+          const dlat = (result & 1) ? ~(result >> 1) : (result >> 1);
+          lat += dlat;
+
+          shift = 0;
+          result = 0;
+          do {
+            b = encoded.charCodeAt(index++) - 63;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+          } while (b >= 0x20 && index < encoded.length);
+          const dlng = (result & 1) ? ~(result >> 1) : (result >> 1);
+          lng += dlng;
+
+          points.push([lat / 1e5, lng / 1e5]);
+        }
+        return points;
+      }
+
+      function drawTripOnMap(trip) {
+        routeLayer.clearLayers();
+        if (!trip || !trip.legs || !trip.legs.length) return;
+        const boundsPts = [];
+        trip.legs.forEach(leg => {
+          const from = leg.fromPlace;
+          const to = leg.toPlace;
+          if (!from || !to) return;
+          const m = String(leg.mode || '').toLowerCase();
+          const color = m === 'rail' ? '#3b82f6' : (m === 'water' || m === 'ferry') ? '#06b6d4' : m === 'foot' ? '#94a3b8' : '#14b8a6';
+          const dash = m === 'foot' ? '5, 6' : null;
+          const encoded = leg.pointsOnLink && leg.pointsOnLink.points;
+          const coords = encoded ? decodePolyline(encoded) : [];
+          const latLngs = coords.length >= 2
+            ? coords
+            : [[from.latitude, from.longitude], [to.latitude, to.longitude]];
+
+          L.polyline(latLngs, {
+            color,
+            weight: m === 'foot' ? 3 : 5,
+            opacity: 0.92,
+            dashArray: dash,
+            lineJoin: 'round',
+            lineCap: 'round',
+          }).addTo(routeLayer);
+
+          latLngs.forEach(pt => boundsPts.push(pt));
+        });
+        if (boundsPts.length) {
+          map.fitBounds(L.latLngBounds(boundsPts), { padding: [55, 55], maxZoom: 15 });
+        }
+        document.getElementById('btnClearRoute').classList.remove('hidden');
+      }
+
+      async function planJourney() {
+        const statusEl = document.getElementById('plannerStatus');
+        const resultsEl = document.getElementById('plannerResults');
+        resultsEl.innerHTML = '';
+
+        if (!plannerState.from) {
+          setPlannerFromPreset('user');
+        }
+        if (!plannerState.to) {
+          const q = document.getElementById('plannerToInput').value.trim();
+          if (q.length >= 2) {
+            const firstMatch = await geocodeStops(q);
+            if (firstMatch.length) {
+              plannerState.to = firstMatch[0];
+              document.getElementById('plannerToInput').value = firstMatch[0].name;
+            }
+          }
+        }
+        if (!plannerState.to) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = 'Velg en destinasjon fra listen.';
+          return;
+        }
+
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = 'Søker ruter fra Entur…';
+
+        const dtInput = document.getElementById('plannerDateTime').value;
+        let dateTimeIso = new Date().toISOString();
+        let arriveBy = false;
+        if (plannerState.timeMode !== 'now' && dtInput) {
+          dateTimeIso = new Date(dtInput).toISOString();
+          arriveBy = plannerState.timeMode === 'arrive';
+        }
+
+        const buildLocation = loc => {
+          if (loc.id && loc.id.startsWith('NSR:StopPlace:')) return { place: loc.id };
+          return { coordinates: { latitude: loc.lat, longitude: loc.lng } };
+        };
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          const query =
+            'query($from: Location!, $to: Location!, $dateTime: DateTime, $arriveBy: Boolean) {' +
+            '  trip(from: $from, to: $to, dateTime: $dateTime, arriveBy: $arriveBy, numTripPatterns: 4) {' +
+            '    tripPatterns {' +
+            '      expectedStartTime expectedEndTime duration' +
+            '      legs {' +
+            '        mode distance expectedStartTime expectedEndTime' +
+            '        fromPlace { name latitude longitude }' +
+            '        toPlace { name latitude longitude }' +
+            '        line { publicCode name }' +
+            '        pointsOnLink { points }' +
+            '      }' +
+            '    }' +
+            '  }' +
+            '}';
+          const res = await fetch(ENTUR_GRAPHQL_URL, {
+            method: 'POST',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              query,
+              variables: {
+                from: buildLocation(plannerState.from),
+                to: buildLocation(plannerState.to),
+                dateTime: dateTimeIso,
+                arriveBy,
+              }
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const json = await res.json();
+          const patterns = (json && json.data && json.data.trip && json.data.trip.tripPatterns) || [];
+          plannerState.trips = patterns;
+
+          if (!patterns.length) {
+            statusEl.textContent = 'Fant ingen reiseforslag.';
+            return;
+          }
+          statusEl.textContent = 'Viser ' + patterns.length + ' reiseforslag (klikk for å tegne på kartet):';
+          patterns.forEach((p, idx) => {
+            const start = p.expectedStartTime ? formatShortClock(Date.parse(p.expectedStartTime)) : '--:--';
+            const end = p.expectedEndTime ? formatShortClock(Date.parse(p.expectedEndTime)) : '--:--';
+            const durMin = Math.max(1, Math.round((p.duration || 0) / 60));
+            const legsHtml = (p.legs || []).map(l => {
+              const icon = formatLegModeIcon(l.mode);
+              const code = (l.line && l.line.publicCode) ? ' ' + l.line.publicCode : '';
+              const legStartMs = l.expectedStartTime ? Date.parse(l.expectedStartTime) : null;
+              const legEndMs = l.expectedEndTime ? Date.parse(l.expectedEndTime) : null;
+              const legStart = legStartMs ? formatShortClock(legStartMs) : '';
+              const legEnd = legEndMs ? formatShortClock(legEndMs) : '';
+              const legDurMin = (legStartMs && legEndMs)
+                ? Math.max(1, Math.round((legEndMs - legStartMs) / 60000))
+                : null;
+              const timeLabel = (legStart && legEnd)
+                ? legStart + '–' + legEnd + (legDurMin ? ' (' + legDurMin + ' min)' : '')
+                : (legDurMin ? legDurMin + ' min' : '');
+              const fromName = (l.fromPlace && l.fromPlace.name) || '';
+              const toName = (l.toPlace && l.toPlace.name) || '';
+              const routeLabel = (fromName && toName) ? fromName + ' → ' + toName : '';
+              return (
+                '<div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded bg-[#032530]/80 border border-[#0d6073]/80 text-[9.5px]">' +
+                '<div class="flex items-center gap-1 min-w-0">' +
+                '<span class="font-bold text-[#f0fdfa] shrink-0">' + icon + code + '</span>' +
+                (routeLabel ? '<span class="text-[#ccfbf1]/75 truncate">' + routeLabel + '</span>' : '') +
+                '</div>' +
+                (timeLabel ? '<span class="text-[#5eead4] font-semibold tabular-nums shrink-0">' + timeLabel + '</span>' : '') +
+                '</div>'
+              );
+            }).join('');
+
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'w-full text-left p-2 rounded-xl veh-card transition';
+            card.innerHTML =
+              '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+              '<span class="text-[11.5px] font-extrabold text-[#f0fdfa] tabular-nums">' + start + ' – ' + end + '</span>' +
+              '<span class="text-[10px] font-bold text-[#5eead4] tabular-nums">' + durMin + ' min</span>' +
+              '</div>' +
+              '<div class="space-y-1">' + legsHtml + '</div>';
+            card.onclick = () => drawTripOnMap(p);
+            resultsEl.appendChild(card);
+            if (idx === 0) drawTripOnMap(p);
+          });
+        } catch (err) {
+          clearTimeout(timeout);
+          statusEl.textContent = 'Kunne ikke kontakte Entur reiseplanlegger.';
+        }
+      }
+
+      document.getElementById('btnOpenPlanner').onclick = function () {
+        const panel = document.getElementById('plannerPanel');
+        const willOpen = panel.classList.contains('hidden');
+        panel.classList.toggle('hidden');
+        if (willOpen) {
+          document.getElementById('sidebar').classList.add('hidden');
+          if (!plannerState.from) setPlannerFromPreset('user');
+          if (!plannerState.to) setPlannerToPreset('home');
+          const dt = document.getElementById('plannerDateTime');
+          if (dt && !dt.value) dt.value = getDefaultDateTimeLocal();
+        }
+      };
+      document.getElementById('btnClosePlanner').onclick = function () {
+        document.getElementById('plannerPanel').classList.add('hidden');
+      };
+      document.getElementById('btnClearRoute').onclick = function () {
+        routeLayer.clearLayers();
+        document.getElementById('btnClearRoute').classList.add('hidden');
+      };
+      document.querySelectorAll('[data-from-preset]').forEach(btn => {
+        btn.onclick = () => setPlannerFromPreset(btn.getAttribute('data-from-preset'));
+      });
+      document.querySelectorAll('[data-to-preset]').forEach(btn => {
+        btn.onclick = () => setPlannerToPreset(btn.getAttribute('data-to-preset'));
+      });
+      document.querySelectorAll('.planner-time-btn').forEach(btn => {
+        btn.onclick = () => {
+          plannerState.timeMode = btn.getAttribute('data-timemode');
+          document.querySelectorAll('.planner-time-btn').forEach(b => {
+            const active = b === btn;
+            b.className =
+              'planner-time-btn flex-1 py-1 rounded-full text-[10px] transition ' +
+              (active
+                ? 'font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4]'
+                : 'font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c]');
+          });
+          document.getElementById('plannerDateTimeWrap').classList.toggle('hidden', plannerState.timeMode === 'now');
+        };
+      });
+      document.getElementById('btnPlanJourney').onclick = planJourney;
+
+      bindPlannerAutocomplete('plannerFromInput', 'plannerFromSuggest', 'from');
+      bindPlannerAutocomplete('plannerToInput', 'plannerToSuggest', 'to');
 
       // =========================================================
       // 10. BOOTSTRAP
