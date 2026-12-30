@@ -539,7 +539,7 @@
       </svg>
       <span class="app-title">Rosalina-KollektivApp</span>
       <span id="sourceBadge" style="font-size:10px;padding:2px 8px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]">
-        Kobler til Entur…
+        Henter data...
       </span>
     </div>
     <div class="topbar-right">
@@ -881,7 +881,7 @@
         mapStyle: 'osm',
         darkMode: false,
         showStops: true,
-        dataSource: 'sim',
+        dataSource: 'loading',
         filter: 'all',
         watchedId: null,
         watchedDeparture: null,
@@ -1055,6 +1055,41 @@
       const vehicleLayer = L.layerGroup().addTo(map);
       const stopMarkers = new Map();
       const vehicleMarkers = new Map();
+      const markerAnims = new Map();
+
+      function animateVehicleMarker(id, marker, targetLat, targetLng, durationMs) {
+        if (markerAnims.has(id)) {
+          cancelAnimationFrame(markerAnims.get(id));
+          markerAnims.delete(id);
+        }
+        const start = marker.getLatLng();
+        const startLat = start.lat;
+        const startLng = start.lng;
+        if (Math.abs(targetLat - startLat) < 1e-6 && Math.abs(targetLng - startLng) < 1e-6) {
+          return;
+        }
+        // Jump immediately if the distance is unrealistically large (e.g., > 2 km)
+        if (haversineKm(startLat, startLng, targetLat, targetLng) > 2) {
+          marker.setLatLng([targetLat, targetLng]);
+          return;
+        }
+        const startTime = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / durationMs);
+          // Smooth ease-in-out curve
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          marker.setLatLng([
+            startLat + (targetLat - startLat) * ease,
+            startLng + (targetLng - startLng) * ease
+          ]);
+          if (t < 1) {
+            markerAnims.set(id, requestAnimationFrame(step));
+          } else {
+            markerAnims.delete(id);
+          }
+        }
+        markerAnims.set(id, requestAnimationFrame(step));
+      }
 
       // =========================================================
       // 5. NON-DRAGGABLE 3D HOME & WORK + DRAGGABLE "MIN POSISJON"
@@ -1408,8 +1443,8 @@
           badge.textContent = 'Entur sanntid';
           badge.className = 'font-bold rounded-full whitespace-nowrap shrink-0 bg-[#14b8a6] text-[#032530] border border-[#5eead4]';
         } else {
-          badge.textContent = 'Lokal reserve';
-          badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/75 text-amber-200 border border-amber-500/50';
+          badge.textContent = 'Henter data...';
+          badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]';
         }
       }
 
@@ -1417,7 +1452,7 @@
         if (enturPollTimer) clearInterval(enturPollTimer);
         enturPollTimer = setInterval(() => {
           fetchEnturVehicles(false);
-        }, 35000);
+        }, 20000);
       }
 
       function siriText(val) {
@@ -1504,7 +1539,8 @@
           if (!res.ok) throw new Error(datasetId + ' HTTP ' + res.status);
           const data = await res.json();
           const deliveries = (data && data.Siri && data.Siri.ServiceDelivery && data.Siri.ServiceDelivery.VehicleMonitoringDelivery) || [];
-          return deliveries.reduce((acc, d) => acc.concat(d.VehicleActivity || []), []);
+          const list = deliveries.reduce((acc, d) => acc.concat(d.VehicleActivity || []), []);
+          return list.map(act => ({ act, datasetId }));
         } catch (err) {
           clearTimeout(timeout);
           throw err;
@@ -1512,19 +1548,22 @@
       }
 
       async function fetchEnturVehicles(manualRefresh) {
+        updateSourceBadge('loading');
         try {
           const results = await Promise.allSettled(ENTUR_DATASETS.map(fetchEnturDataset));
           const succeeded = results.filter(r => r.status === 'fulfilled');
           if (succeeded.length === 0) throw new Error('Ingen datasett svarte fra Entur');
 
-          const activities = succeeded.reduce((acc, r) => acc.concat(r.value), []);
-          const lineRefs = activities
-            .map(act => siriText(act.MonitoredVehicleJourney && act.MonitoredVehicleJourney.LineRef))
+          const wrappedActivities = succeeded.reduce((acc, r) => acc.concat(r.value), []);
+          const lineRefs = wrappedActivities
+            .map(item => siriText(item.act.MonitoredVehicleJourney && item.act.MonitoredVehicleJourney.LineRef))
             .filter(Boolean);
           await resolveLinePublicCodes(lineRefs);
 
-          const parsed = activities
-            .map(act => {
+          const seenIds = new Set();
+          const parsed = wrappedActivities
+            .map((item, idx) => {
+              const { act, datasetId } = item;
               const mvj = act.MonitoredVehicleJourney;
               const loc = mvj && mvj.VehicleLocation;
               if (!loc || loc.Latitude == null || loc.Longitude == null) return null;
@@ -1549,10 +1588,6 @@
 
               const recordedRaw = siriText(act.RecordedAtTime);
               const recordedMs = recordedRaw ? Date.parse(recordedRaw) : Date.now();
-              const vehicleId =
-                siriText(mvj.VehicleRef) ||
-                siriText(mvj.FramedVehicleJourneyRef && mvj.FramedVehicleJourneyRef.DatedVehicleJourneyRef) ||
-                ('entur-' + Math.random().toString(36).slice(2));
 
               const mappedCode = lineRef ? linePublicCodeCache.get(lineRef) : '';
               const publishedName = siriText(mvj.PublishedLineName);
@@ -1564,6 +1599,17 @@
                 publishedName ||
                 fallbackRef ||
                 'Ukjent';
+
+              const baseRef =
+                siriText(mvj.VehicleRef) ||
+                siriText(mvj.FramedVehicleJourneyRef && mvj.FramedVehicleJourneyRef.DatedVehicleJourneyRef) ||
+                ('idx-' + idx);
+              let vehicleId = [datasetId, baseRef, lineRef || line].join(':');
+              let suffix = 1;
+              while (seenIds.has(vehicleId)) {
+                vehicleId = [datasetId, baseRef, lineRef || line, suffix++].join(':');
+              }
+              seenIds.add(vehicleId);
 
               const onwardRaw = mvj.OnwardCalls && mvj.OnwardCalls.OnwardCall;
               const onwardList = Array.isArray(onwardRaw) ? onwardRaw : (onwardRaw ? [onwardRaw] : []);
@@ -1617,13 +1663,10 @@
             showToast('Entur oppdatert', parsed.length + ' kjøretøy hentet i sanntid.', 'info');
           }
         } catch (err) {
-          if (state.dataSource === 'entur') {
-            state.vehicles = createInitialVehicles();
-          }
-          updateSourceBadge('sim');
+          // Keep existing state.vehicles untouched on screen until the next successful update
+          updateSourceBadge('loading');
           if (manualRefresh) {
-            advanceSimVehicles(true);
-            showToast('Entur utilgjengelig', 'Bruker lokal reserve.', 'info');
+            showToast('Henter data...', 'Beholder siste Entur-data til neste oppdatering.', 'info');
           }
         }
       }
@@ -2051,7 +2094,7 @@
 
           if (vehicleMarkers.has(v.id)) {
             const m = vehicleMarkers.get(v.id);
-            m.setLatLng([v.lat, v.lng]);
+            animateVehicleMarker(v.id, m, v.lat, v.lng, 1800);
             m.setIcon(L.divIcon({ className: '', html, iconSize: null, iconAnchor: [24, 14] }));
             m.setPopupContent(popupHtml);
           } else {
@@ -2066,6 +2109,10 @@
 
         vehicleMarkers.forEach((marker, id) => {
           if (!activeIds.has(id)) {
+            if (markerAnims.has(id)) {
+              cancelAnimationFrame(markerAnims.get(id));
+              markerAnims.delete(id);
+            }
             vehicleLayer.removeLayer(marker);
             vehicleMarkers.delete(id);
           }
@@ -2198,24 +2245,7 @@
       }
 
       function advanceSimVehicles(manualRefresh) {
-        if (state.dataSource === 'entur') return;
-        const now = Date.now();
-        state.vehicles.forEach(v => {
-          if (!v.route || v.route.length < 2) return;
-          const step = v.type === 'train' ? 0.0085 : v.type === 'ferry' ? 0.005 : 0.006;
-          v.progress += step * v.dir;
-          if (v.progress >= 1) { v.progress = 1; v.dir = -1; }
-          if (v.progress <= 0) { v.progress = 0; v.dir = 1; }
-          const p = interpolateRoute(v.route, v.progress);
-          v.lat = p.lat;
-          v.lng = p.lng;
-          v.lastUpdated = now;
-        });
-        checkAlerts();
-        renderAll();
-        if (manualRefresh) {
-          showToast('Posisjoner oppdatert', 'Lokal reserve oppdatert kl. ' + formatClockTime(now) + '.', 'info');
-        }
+        // Simulation disabled: keep last received Entur real-time data on screen
       }
 
       // =========================================================
@@ -2426,7 +2456,7 @@
       // =========================================================
       // 10. BOOTSTRAP
       // =========================================================
-      state.vehicles = createInitialVehicles();
+      state.vehicles = [];
       syncPosUI();
       renderAll();
 
@@ -2434,7 +2464,6 @@
       fetchEnturVehicles(false);
       fetchNearbyEnturStops(true, false);
 
-      setInterval(() => advanceSimVehicles(false), 5000);
       setInterval(() => {
         checkAlerts();
         renderList();
