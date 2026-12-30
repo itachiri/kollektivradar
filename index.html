@@ -2603,6 +2603,47 @@
         document.getElementById('plannerToSuggest').classList.add('hidden');
       }
 
+      async function geocodeStops(q) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const url =
+            ENTUR_AUTOCOMPLETE_URL +
+            '?text=' + encodeURIComponent(q) +
+            '&layers=venue&size=6' +
+            '&focus.point.lat=' + encodeURIComponent(state.userPos.lat) +
+            '&focus.point.lon=' + encodeURIComponent(state.userPos.lng);
+          const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Accept': 'application/json'
+            },
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) return [];
+          const json = await res.json();
+          const features = (json && json.features) || [];
+          return features
+            .map(f => {
+              const coords = f && f.geometry && f.geometry.coordinates;
+              const props = (f && f.properties) || {};
+              if (!coords || coords.length < 2) return null;
+              return {
+                id: props.id || '',
+                name: props.label || props.name || q,
+                lng: Number(coords[0]),
+                lat: Number(coords[1]),
+              };
+            })
+            .filter(Boolean);
+        } catch (err) {
+          clearTimeout(timeout);
+          return [];
+        }
+      }
+
       function bindPlannerAutocomplete(inputId, suggestId, field) {
         const input = document.getElementById(inputId);
         const box = document.getElementById(suggestId);
