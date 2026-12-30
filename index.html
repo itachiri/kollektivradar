@@ -538,8 +538,8 @@
         <circle cx="12" cy="12" r="2.7" fill="#fde68a"/>
       </svg>
       <span class="app-title">Rosalina-KollektivApp</span>
-      <span id="sourceBadge" style="font-size:10px;padding:2px 8px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/75 text-amber-200 border border-amber-500/50">
-        Lokal reserve
+      <span id="sourceBadge" style="font-size:10px;padding:2px 8px;" class="font-semibold rounded-full whitespace-nowrap shrink-0 bg-[#053c47] text-[#ccfbf1] border border-[#0d6073]">
+        Kobler til Entur…
       </span>
     </div>
     <div class="topbar-right">
@@ -756,7 +756,7 @@
 
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
           const swCode = [
-            "const CACHE_NAME = 'rosalina-kollektiv-v4';",
+            "const CACHE_NAME = 'rosalina-kollektiv-v3';",
             "self.addEventListener('install', () => { self.skipWaiting(); });",
             "self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });",
             "self.addEventListener('fetch', (e) => {",
@@ -795,6 +795,10 @@
         document.documentElement.style.setProperty('--topbar-h', h + 'px');
       }
       updateTopbarHeight();
+      window.addEventListener('load', () => {
+        updateTopbarHeight();
+        map.invalidateSize();
+      });
       if (typeof ResizeObserver !== 'undefined' && topbarEl) {
         new ResizeObserver(updateTopbarHeight).observe(topbarEl);
       }
@@ -805,6 +809,11 @@
       const POS_KEY = 'rosalina_user_pos_v1';
       const HOUSE_KEY = 'rosalina_house_pos_v1';
       const WORK_KEY = 'kollektivradar_work_pos_v1';
+      const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
+      const ENTUR_DATASETS = ['KOL', 'GOA'];
+      const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
+      const ENTUR_GEOCODER_REVERSE_URL = 'https://api.entur.io/geocoder/v1/reverse';
+      const ENTUR_CLIENT_NAME = 'italo-kollektivradar-sandnes';
       const DEFAULT_HOUSE = { lat: 58.8644315, lng: 5.7174614, name: 'Prestholsteigen 4' };
       const DEFAULT_WORK = { lat: 58.9021972, lng: 5.7031757, name: 'Jobb (Barnehage)' };
       const INITIAL_ZOOM = 15;
@@ -880,9 +889,10 @@
         thresholdMin: 5,
         vehicles: [],
       };
+      let enturPollTimer = null;
 
       // =========================================================
-      // 3. DEFAULT STOPS & LOCAL SIMULATION VEHICLES (UNIQUE IDs)
+      // 3. DEFAULT STOPS & LOCAL SIMULATION VEHICLES
       // =========================================================
       const DEFAULT_STOPS = [
         { id: 'st-prestholsteigen', name: 'Prestholsteigen', type: 'bus', lat: 58.8648, lng: 5.7168 },
@@ -897,6 +907,8 @@
         { id: 'st-stavanger-ferje', name: 'Stavanger ferjekai', type: 'ferry', lat: 58.9722, lng: 5.7398 },
       ];
       let transitStops = DEFAULT_STOPS.map(s => ({ ...s }));
+      const stopPlaceIdCache = new Map();
+      let lastStopFetchKey = '';
 
       function interpolateRoute(route, t) {
         if (!route || route.length === 0) return { lat: state.housePos.lat, lng: state.housePos.lng };
@@ -914,25 +926,11 @@
         };
       }
 
-      // Generates strictly unique, stable vehicle IDs using datasetId + ref + lineRef deduplicated via seenIds
-      function buildUniqueVehicleId(seenIds, datasetId, baseRef, lineRef) {
-        let vehicleId = [datasetId, baseRef, lineRef].join(':');
-        let suffix = 1;
-        while (seenIds.has(vehicleId)) {
-          vehicleId = [datasetId, baseRef, lineRef, suffix++].join(':');
-        }
-        seenIds.add(vehicleId);
-        return vehicleId;
-      }
-
       function createInitialVehicles() {
         const now = Date.now();
-        const seenIds = new Set();
         const raw = [
           {
-            datasetId: 'KOL',
-            ref: 'BUS-2-A',
-            lineRef: 'KOL:Line:2',
+            id: 'sim-bus-2',
             type: 'bus',
             line: '2',
             dest: 'Sandnes – Kvadrat – Stavanger',
@@ -940,9 +938,7 @@
             progress: 0.35, dir: 1, speedKmh: 38, lastUpdated: now - 8000,
           },
           {
-            datasetId: 'KOL',
-            ref: 'BUS-42-A',
-            lineRef: 'KOL:Line:42',
+            id: 'sim-bus-42',
             type: 'bus',
             line: '42',
             dest: 'Sandnes – Sola lufthavn',
@@ -950,9 +946,7 @@
             progress: 0.25, dir: -1, speedKmh: 45, lastUpdated: now - 5000,
           },
           {
-            datasetId: 'KOL',
-            ref: 'BUS-X60-A',
-            lineRef: 'KOL:Line:X60',
+            id: 'sim-bus-x60',
             type: 'bus',
             line: 'X60',
             dest: 'Stavanger – Randaberg',
@@ -960,9 +954,7 @@
             progress: 0.42, dir: 1, speedKmh: 42, lastUpdated: now - 16000,
           },
           {
-            datasetId: 'GOA',
-            ref: 'TRAIN-L5-A',
-            lineRef: 'GOA:Line:L5',
+            id: 'sim-train-l5',
             type: 'train',
             line: 'L5',
             dest: 'Ganddal – Sandnes – Stavanger S',
@@ -970,9 +962,7 @@
             progress: 0.48, dir: 1, speedKmh: 82, lastUpdated: now - 4000,
           },
           {
-            datasetId: 'KOL',
-            ref: 'FERRY-510-A',
-            lineRef: 'KOL:Line:510',
+            id: 'sim-ferry-510',
             type: 'ferry',
             line: '510',
             dest: 'Stavanger ferjekai – Tau',
@@ -980,11 +970,9 @@
             progress: 0.32, dir: 1, speedKmh: 36, lastUpdated: now - 14000,
           },
         ];
-
-        return raw.map((v, idx) => {
+        return raw.map(v => {
           const p = interpolateRoute(v.route, v.progress);
-          const id = buildUniqueVehicleId(seenIds, v.datasetId, v.ref || ('idx-' + idx), v.lineRef || v.line);
-          return { ...v, id, lat: p.lat, lng: p.lng };
+          return { ...v, lat: p.lat, lng: p.lng };
         });
       }
 
@@ -1268,9 +1256,9 @@
         userMarker.setLatLng([lat, lng]);
         userMarker.setPopupContent(buildUserPopupHtml());
         syncPosUI();
+        fetchNearbyEnturStops(true, true);
         renderAll();
         checkAlerts();
-        showToast('Stopp oppdatert', 'Viser nærmeste stopp og ETA fra ny posisjon.', 'info');
       }
 
       // =========================================================
@@ -1408,7 +1396,7 @@
       }
 
       // =========================================================
-      // 7. SOURCE BADGE & STOP ETA ESTIMATION
+      // 7. ENTUR SIRI-VM & GRAPHQL (ALWAYS ON, 35s POLLING)
       // =========================================================
       function updateSourceBadge(mode) {
         const badge = document.getElementById('sourceBadge');
@@ -1422,6 +1410,324 @@
         } else {
           badge.textContent = 'Lokal reserve';
           badge.className = 'font-semibold rounded-full whitespace-nowrap shrink-0 bg-amber-900/75 text-amber-200 border border-amber-500/50';
+        }
+      }
+
+      function startEnturPolling() {
+        if (enturPollTimer) clearInterval(enturPollTimer);
+        enturPollTimer = setInterval(() => {
+          fetchEnturVehicles(false);
+        }, 35000);
+      }
+
+      function siriText(val) {
+        if (val == null) return '';
+        if (typeof val === 'string' || typeof val === 'number') return String(val).trim();
+        if (Array.isArray(val)) {
+          for (let i = 0; i < val.length; i++) {
+            const text = siriText(val[i]);
+            if (text) return text;
+          }
+          return '';
+        }
+        if (typeof val === 'object') {
+          if (val.value != null) return siriText(val.value);
+          if (val['#text'] != null) return siriText(val['#text']);
+        }
+        return '';
+      }
+
+      const linePublicCodeCache = new Map();
+      const lineLookupFailed = new Set();
+
+      async function resolveLinePublicCodes(lineRefs) {
+        const missing = [...new Set(lineRefs)].filter(
+          ref => ref && ref.includes(':') && !linePublicCodeCache.has(ref) && !lineLookupFailed.has(ref)
+        );
+        if (missing.length === 0) return;
+
+        for (let i = 0; i < missing.length; i += 100) {
+          const chunk = missing.slice(i, i + 100);
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 5000);
+          try {
+            const res = await fetch(ENTUR_GRAPHQL_URL, {
+              method: 'POST',
+              headers: {
+                'ET-Client-Name': ENTUR_CLIENT_NAME,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({
+                query: 'query($ids: [ID!]) { lines(ids: $ids) { id publicCode } }',
+                variables: { ids: chunk }
+              }),
+              signal: controller.signal
+            });
+            clearTimeout(timeout);
+            if (!res.ok) continue;
+            const json = await res.json();
+            const lines = (json && json.data && json.data.lines) || [];
+            const found = new Set();
+            lines.forEach(l => {
+              if (l && l.id && l.publicCode) {
+                linePublicCodeCache.set(l.id, String(l.publicCode));
+                found.add(l.id);
+              }
+            });
+            chunk.forEach(id => {
+              if (!found.has(id)) lineLookupFailed.add(id);
+            });
+          } catch (err) {
+            clearTimeout(timeout);
+          }
+        }
+      }
+
+      function looksLikeInternalLineId(val) {
+        return /^\d+_\d+$/.test(val);
+      }
+
+      async function fetchEnturDataset(datasetId) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(ENTUR_VM_BASE_URL + '?datasetId=' + encodeURIComponent(datasetId), {
+            method: 'GET',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Accept': 'application/json'
+            },
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) throw new Error(datasetId + ' HTTP ' + res.status);
+          const data = await res.json();
+          const deliveries = (data && data.Siri && data.Siri.ServiceDelivery && data.Siri.ServiceDelivery.VehicleMonitoringDelivery) || [];
+          return deliveries.reduce((acc, d) => acc.concat(d.VehicleActivity || []), []);
+        } catch (err) {
+          clearTimeout(timeout);
+          throw err;
+        }
+      }
+
+      async function fetchEnturVehicles(manualRefresh) {
+        try {
+          const results = await Promise.allSettled(ENTUR_DATASETS.map(fetchEnturDataset));
+          const succeeded = results.filter(r => r.status === 'fulfilled');
+          if (succeeded.length === 0) throw new Error('Ingen datasett svarte fra Entur');
+
+          const activities = succeeded.reduce((acc, r) => acc.concat(r.value), []);
+          const lineRefs = activities
+            .map(act => siriText(act.MonitoredVehicleJourney && act.MonitoredVehicleJourney.LineRef))
+            .filter(Boolean);
+          await resolveLinePublicCodes(lineRefs);
+
+          const parsed = activities
+            .map(act => {
+              const mvj = act.MonitoredVehicleJourney;
+              const loc = mvj && mvj.VehicleLocation;
+              if (!loc || loc.Latitude == null || loc.Longitude == null) return null;
+
+              const lineRef = siriText(mvj.LineRef);
+              const lineRefUpper = lineRef.toUpperCase();
+              const mode = (Array.isArray(mvj.VehicleMode)
+                ? mvj.VehicleMode.map(siriText).join(' ')
+                : siriText(mvj.VehicleMode)).toLowerCase();
+
+              let type = 'bus';
+              if (
+                mode.includes('rail') ||
+                lineRefUpper.includes('VYG') ||
+                lineRefUpper.includes('GOA') ||
+                lineRefUpper.includes('SJN')
+              ) {
+                type = 'train';
+              } else if (mode.includes('water') || mode.includes('ferry')) {
+                type = 'ferry';
+              }
+
+              const recordedRaw = siriText(act.RecordedAtTime);
+              const recordedMs = recordedRaw ? Date.parse(recordedRaw) : Date.now();
+              const vehicleId =
+                siriText(mvj.VehicleRef) ||
+                siriText(mvj.FramedVehicleJourneyRef && mvj.FramedVehicleJourneyRef.DatedVehicleJourneyRef) ||
+                ('entur-' + Math.random().toString(36).slice(2));
+
+              const mappedCode = lineRef ? linePublicCodeCache.get(lineRef) : '';
+              const publishedName = siriText(mvj.PublishedLineName);
+              const fallbackRef = lineRef ? lineRef.split(':').pop() : '';
+              const line =
+                mappedCode ||
+                (publishedName && !looksLikeInternalLineId(publishedName) ? publishedName : '') ||
+                (fallbackRef && !looksLikeInternalLineId(fallbackRef) ? fallbackRef : '') ||
+                publishedName ||
+                fallbackRef ||
+                'Ukjent';
+
+              const onwardRaw = mvj.OnwardCalls && mvj.OnwardCalls.OnwardCall;
+              const onwardList = Array.isArray(onwardRaw) ? onwardRaw : (onwardRaw ? [onwardRaw] : []);
+              const firstOnward = onwardList[0] || null;
+              const lastOnward = onwardList.length > 0 ? onwardList[onwardList.length - 1] : null;
+              const lastOnwardStopName = lastOnward ? siriText(lastOnward.StopPointName) : '';
+
+              const nextCall = firstOnward || mvj.MonitoredCall || null;
+              const nextStop = nextCall ? siriText(nextCall.StopPointName) : '';
+              const nextStopTimeStr = nextCall
+                ? (
+                    siriText(nextCall.ExpectedArrivalTime) ||
+                    siriText(nextCall.ExpectedDepartureTime) ||
+                    siriText(nextCall.AimedArrivalTime) ||
+                    siriText(nextCall.AimedDepartureTime)
+                  )
+                : '';
+              const nextStopTimeMs = nextStopTimeStr ? Date.parse(nextStopTimeStr) : null;
+
+              const dest =
+                siriText(mvj.DestinationName) ||
+                siriText(mvj.DirectionName) ||
+                siriText(lastOnwardStopName) ||
+                siriText(mvj.PublishedLineName) ||
+                (type === 'train'
+                  ? (lineRefUpper.includes('GOA') ? 'Sørtoget / Jærbanen' : 'Jærbanen')
+                  : 'Ukjent destinasjon');
+
+              return {
+                id: vehicleId,
+                type,
+                line,
+                dest,
+                nextStop,
+                nextStopTimeMs: (nextStopTimeMs && !isNaN(nextStopTimeMs)) ? nextStopTimeMs : null,
+                lat: Number(loc.Latitude),
+                lng: Number(loc.Longitude),
+                speedKmh: TYPE_META[type].speedKmh,
+                lastUpdated: isNaN(recordedMs) ? Date.now() : recordedMs,
+              };
+            })
+            .filter(Boolean);
+
+          if (parsed.length === 0) throw new Error('Tom respons fra Entur');
+
+          state.vehicles = parsed;
+          updateSourceBadge('entur');
+          checkAlerts();
+          renderAll();
+          if (manualRefresh) {
+            showToast('Entur oppdatert', parsed.length + ' kjøretøy hentet i sanntid.', 'info');
+          }
+        } catch (err) {
+          if (state.dataSource === 'entur') {
+            state.vehicles = createInitialVehicles();
+          }
+          updateSourceBadge('sim');
+          if (manualRefresh) {
+            advanceSimVehicles(true);
+            showToast('Entur utilgjengelig', 'Bruker lokal reserve.', 'info');
+          }
+        }
+      }
+
+      function normalizeTransportModes(raw) {
+        if (Array.isArray(raw)) return raw.map(m => String(m).toLowerCase());
+        if (typeof raw === 'string' && raw.trim()) return [raw.trim().toLowerCase()];
+        return [];
+      }
+
+      function parseStopPlaceNode(p) {
+        if (!p || !p.id || p.latitude == null || p.longitude == null) return null;
+        const modes = normalizeTransportModes(p.transportMode);
+        let type = 'bus';
+        if (modes.includes('rail')) type = 'train';
+        else if (modes.includes('water') || modes.includes('ferry')) type = 'ferry';
+
+        const cleanId = String(p.id).trim();
+        const cleanName = String(p.name || 'Ukjent stopp').trim();
+        if (cleanId.startsWith('NSR:StopPlace:')) {
+          stopPlaceIdCache.set(cleanId, cleanId);
+        }
+        return {
+          id: cleanId,
+          name: cleanName,
+          type,
+          lat: Number(p.latitude),
+          lng: Number(p.longitude),
+        };
+      }
+
+      async function fetchNearbyEnturStops(force, showFeedback) {
+        const lat = state.userPos.lat;
+        const lng = state.userPos.lng;
+        const key = lat.toFixed(4) + ',' + lng.toFixed(4);
+        if (!force && key === lastStopFetchKey) return;
+        lastStopFetchKey = key;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 7000);
+
+        try {
+          const query =
+            'query($lat: Float!, $lon: Float!) {' +
+            '  allStops: nearest(latitude: $lat, longitude: $lon, maximumDistance: 3500, filterByPlaceTypes: [stopPlace], first: 25) {' +
+            '    edges { node { place { ... on StopPlace { id name latitude longitude transportMode } } } }' +
+            '  }' +
+            '  railStops: nearest(latitude: $lat, longitude: $lon, maximumDistance: 5000, filterByPlaceTypes: [stopPlace], filterByModes: [rail], first: 10) {' +
+            '    edges { node { place { ... on StopPlace { id name latitude longitude transportMode } } } }' +
+            '  }' +
+            '}';
+
+          const res = await fetch(ENTUR_GRAPHQL_URL, {
+            method: 'POST',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({ query, variables: { lat, lon: lng } }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+
+          const json = await res.json();
+          const allEdges = (json && json.data && json.data.allStops && json.data.allStops.edges) || [];
+          const railEdges = (json && json.data && json.data.railStops && json.data.railStops.edges) || [];
+
+          const mergedById = new Map();
+          allEdges.forEach(edge => {
+            const stop = parseStopPlaceNode(edge && edge.node && edge.node.place);
+            if (stop) mergedById.set(stop.id, stop);
+          });
+          railEdges.forEach(edge => {
+            const stop = parseStopPlaceNode(edge && edge.node && edge.node.place);
+            if (stop) {
+              stop.type = 'train';
+              mergedById.set(stop.id, stop);
+            }
+          });
+
+          const freshStops = Array.from(mergedById.values());
+          if (freshStops.length > 0) {
+            transitStops = freshStops;
+            state.showStops = true;
+            renderStops();
+            if (showFeedback) {
+              const railCount = freshStops.filter(s => s.type === 'train').length;
+              const bounds = L.latLngBounds(
+                freshStops.slice(0, 12).map(s => [s.lat, s.lng]).concat([[lat, lng]])
+              );
+              map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16 });
+              showToast(
+                'Stopp oppdatert',
+                'Viser ' + freshStops.length + ' stopp (' + railCount + ' togstasjoner) nær Min posisjon.',
+                'info'
+              );
+            }
+          }
+        } catch (err) {
+          clearTimeout(timeout);
+          // Silently fall back to default stops
+          renderStops();
         }
       }
 
@@ -1447,13 +1753,117 @@
           .slice(0, limit);
       }
 
+      async function resolveStopPlaceId(stop) {
+        if (stop && typeof stop.id === 'string' && stop.id.startsWith('NSR:StopPlace:')) {
+          stopPlaceIdCache.set(stop.id, stop.id);
+          return stop.id;
+        }
+        if (stopPlaceIdCache.has(stop.id)) return stopPlaceIdCache.get(stop.id);
+        const url =
+          ENTUR_GEOCODER_REVERSE_URL +
+          '?point.lat=' + encodeURIComponent(stop.lat) +
+          '&point.lon=' + encodeURIComponent(stop.lng) +
+          '&boundary.circle.radius=0.5&layers=venue&size=1';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Accept': 'application/json'
+            },
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) return null;
+          const json = await res.json();
+          const feature = json && json.features && json.features[0];
+          const id = feature && feature.properties && feature.properties.id;
+          if (id) {
+            stopPlaceIdCache.set(stop.id, id);
+            return id;
+          }
+        } catch (err) {
+          clearTimeout(timeout);
+        }
+        return null;
+      }
+
+      async function fetchEnturStopDepartures(stop) {
+        const stopPlaceId = await resolveStopPlaceId(stop);
+        if (!stopPlaceId) return null;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(ENTUR_GRAPHQL_URL, {
+            method: 'POST',
+            headers: {
+              'ET-Client-Name': ENTUR_CLIENT_NAME,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              query:
+                'query($id: String!) {' +
+                '  stopPlace(id: $id) {' +
+                '    id name' +
+                '    estimatedCalls(numberOfDepartures: 5, timeRange: 14400) {' +
+                '      realtime' +
+                '      aimedArrivalTime expectedArrivalTime' +
+                '      aimedDepartureTime expectedDepartureTime' +
+                '      destinationDisplay { frontText }' +
+                '      serviceJourney { line { publicCode transportMode } }' +
+                '    }' +
+                '  }' +
+                '}',
+              variables: { id: stopPlaceId }
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) return null;
+          const json = await res.json();
+          const calls = (json && json.data && json.data.stopPlace && json.data.stopPlace.estimatedCalls) || [];
+          const now = Date.now();
+          return calls.slice(0, 5).map(call => {
+            const tsStr =
+              call.expectedArrivalTime ||
+              call.expectedDepartureTime ||
+              call.aimedArrivalTime ||
+              call.aimedDepartureTime;
+            const timeMs = tsStr ? Date.parse(tsStr) : now;
+            const etaMin = Math.max(0, (timeMs - now) / 60000);
+            const lineInfo = call.serviceJourney && call.serviceJourney.line;
+            const modeStr = String((lineInfo && lineInfo.transportMode) || '').toLowerCase();
+            let type = stop.type;
+            if (modeStr.includes('rail')) type = 'train';
+            else if (modeStr.includes('water') || modeStr.includes('ferry')) type = 'ferry';
+            else if (modeStr.includes('bus') || modeStr.includes('coach')) type = 'bus';
+            return {
+              line: (lineInfo && lineInfo.publicCode) || '?',
+              dest: (call.destinationDisplay && call.destinationDisplay.frontText) || (type === 'train' ? 'Jærbanen' : 'Ukjent'),
+              type,
+              etaMin,
+              timeMs,
+              realtime: Boolean(call.realtime),
+            };
+          });
+        } catch (err) {
+          clearTimeout(timeout);
+          return null;
+        }
+      }
+
       // =========================================================
       // 8. RENDERING (STOPS, VEHICLES, LIST, TRACK CARD)
       // =========================================================
-      function buildStopPopupHtml(stop, distKm, arrivals, sourceLabel) {
+      function buildStopPopupHtml(stop, distKm, arrivals, sourceLabel, loading) {
         const meta = TYPE_META[stop.type];
         let bodyHtml = '';
-        if (!arrivals || arrivals.length === 0) {
+        if (loading) {
+          bodyHtml = '<div style="padding:6px 0;color:#ccfbf1;opacity:0.8;font-size:11px;">Henter neste 5 avganger…</div>';
+        } else if (!arrivals || arrivals.length === 0) {
           bodyHtml = '<div style="padding:6px 0;color:#ccfbf1;opacity:0.8;font-size:11px;">Ingen avganger funnet.</div>';
         } else {
           const rows = arrivals.map((a, idx) => {
@@ -1578,8 +1988,7 @@
             interactive: true,
           });
 
-          const estInit = computeVehicleEtasForStop(s, 5);
-          circle.bindPopup(buildStopPopupHtml(s, distKm, estInit, 'Lokal reserve'), { maxWidth: 320 });
+          circle.bindPopup(buildStopPopupHtml(s, distKm, [], '', true), { maxWidth: 320 });
 
           const tooltip = circle.getTooltip();
           if (tooltip) {
@@ -1587,10 +1996,18 @@
           }
           circle.on('click', () => circle.openPopup());
 
-          circle.on('popupopen', function () {
+          circle.on('popupopen', async function () {
             const currentDist = haversineKm(state.userPos.lat, state.userPos.lng, s.lat, s.lng);
+            circle.setPopupContent(buildStopPopupHtml(s, currentDist, [], 'Entur', true));
+            const liveCalls = await fetchEnturStopDepartures(s);
+            if (!circle.isPopupOpen()) return;
+            if (liveCalls && liveCalls.length > 0) {
+              circle.setPopupContent(buildStopPopupHtml(s, currentDist, liveCalls, 'Entur sanntid/rutetid', false));
+              bindStopPopupDepartureClicks(circle, s, liveCalls);
+              return;
+            }
             const est = computeVehicleEtasForStop(s, 5);
-            circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet'));
+            circle.setPopupContent(buildStopPopupHtml(s, currentDist, est, 'Estimert fra kjøretøy i kartet', false));
             bindStopPopupDepartureClicks(circle, s, est);
           });
 
@@ -1670,7 +2087,6 @@
           const isWatched = state.watchedId === v.id;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.setAttribute('data-veh-id', v.id);
           btn.className =
             'w-full text-left p-2 rounded-xl flex items-center justify-between gap-2 transition ' +
             (isWatched ? 'veh-card-watched' : 'veh-card');
@@ -1691,7 +2107,7 @@
             Math.max(1, Math.round(etaMin)) + ' min</div>' +
             '<div class="text-[9px] text-[#ccfbf1]/65">' + (isWatched ? 'Overvåkes' : 'Varsle meg') + '</div>' +
             '</div>';
-          btn.onclick = () => selectVehicle(btn.getAttribute('data-veh-id'), true);
+          btn.onclick = () => selectVehicle(v.id, true);
           listEl.appendChild(btn);
         });
       }
@@ -1772,19 +2188,17 @@
       }
 
       function selectVehicle(id, pan) {
-        const v = state.vehicles.find(item => item.id === id);
-        if (!v) return;
         state.watchedDeparture = null;
-        state.watchedId = v.id;
+        state.watchedId = id;
         state.watchedAlerted = false;
-        if (pan) map.panTo([v.lat, v.lng], { animate: true });
+        const v = state.vehicles.find(item => item.id === id);
+        if (v && pan) map.panTo([v.lat, v.lng], { animate: true });
         renderAll();
-        const marker = vehicleMarkers.get(v.id);
-        if (marker && typeof marker.openPopup === 'function') marker.openPopup();
         checkAlerts();
       }
 
       function advanceSimVehicles(manualRefresh) {
+        if (state.dataSource === 'entur') return;
         const now = Date.now();
         state.vehicles.forEach(v => {
           if (!v.route || v.route.length < 2) return;
@@ -1858,7 +2272,8 @@
       };
 
       document.getElementById('btnRefreshNow').onclick = function () {
-        advanceSimVehicles(true);
+        fetchEnturVehicles(true);
+        fetchNearbyEnturStops(true, false);
       };
 
       document.getElementById('btnToggleSidebar').onclick = function () {
@@ -2011,15 +2426,13 @@
       // =========================================================
       // 10. BOOTSTRAP
       // =========================================================
-      window.addEventListener('load', () => {
-        updateTopbarHeight();
-        map.invalidateSize();
-      });
-
       state.vehicles = createInitialVehicles();
-      updateSourceBadge('sim');
       syncPosUI();
       renderAll();
+
+      startEnturPolling();
+      fetchEnturVehicles(false);
+      fetchNearbyEnturStops(true, false);
 
       setInterval(() => advanceSimVehicles(false), 5000);
       setInterval(() => {
