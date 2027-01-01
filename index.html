@@ -1582,16 +1582,6 @@
             triggerAlert(dep, etaMin);
             renderTrackCard();
           }
-          return;
-        }
-        if (!state.watchedId) return;
-        const v = state.vehicles.find(item => item.id === state.watchedId);
-        if (!v) return;
-        const { etaMin } = calcMetrics(v);
-        if (etaMin <= state.thresholdMin) {
-          state.watchedAlerted = true;
-          triggerAlert(v, etaMin);
-          renderTrackCard();
         }
       }
 
@@ -1822,7 +1812,7 @@
                 siriText(lastOnwardStopName) ||
                 siriText(mvj.PublishedLineName) ||
                 (type === 'train'
-                  ? (lineRefUpper.includes('GOA') ? 'Sørtoget / Jærbanen' : 'Jærbanen')
+                  ? (lineRefUpper.includes('GOA') ? 'Sørtoget / Jærbanen' : (lineRefUpper.includes('VYG') ? 'Vy' : (lineRefUpper.includes('SJN') ? 'SJ Nord' : 'Tog')))
                   : 'Ukjent destinasjon');
 
               const nextLat = Number(loc.Latitude);
@@ -1843,6 +1833,7 @@
 
               return {
                 id: vehicleId,
+                datasetId,
                 type,
                 line,
                 dest,
@@ -2092,7 +2083,7 @@
             else if (modeStr.includes('bus') || modeStr.includes('coach')) type = 'bus';
             return {
               line: (lineInfo && lineInfo.publicCode) || '?',
-              dest: (call.destinationDisplay && call.destinationDisplay.frontText) || (type === 'train' ? 'Jærbanen' : 'Ukjent'),
+              dest: (call.destinationDisplay && call.destinationDisplay.frontText) || (type === 'train' ? 'Tog' : 'Ukjent'),
               type,
               etaMin,
               timeMs,
@@ -2280,7 +2271,7 @@
 
       function getFiltered() {
         return state.vehicles
-          .filter(v => state.filter === 'all' || v.type === state.filter)
+          .filter(v => (!v.datasetId || ENTUR_DATASETS.includes(v.datasetId)) && (state.filter === 'all' || v.type === state.filter))
           .map(v => ({ v, ...calcMetrics(v) }))
           .sort((a, b) => a.distKm - b.distKm);
       }
@@ -2400,38 +2391,8 @@
           return;
         }
 
-        if (!state.watchedId) {
-          card.classList.add('hidden');
-          return;
-        }
-        const v = state.vehicles.find(item => item.id === state.watchedId);
-        if (!v) {
-          card.classList.add('hidden');
-          return;
-        }
-        const meta = TYPE_META[v.type];
-        const { distKm, etaMin, nextStop } = calcMetrics(v);
-        card.classList.remove('hidden');
-
-        const badge = document.getElementById('trackBadge');
-        badge.textContent = meta.icon + ' ' + v.line;
-        badge.className = 'px-2.5 py-1 rounded-xl text-white font-extrabold text-sm shrink-0 ' + meta.badgeBg;
-        document.getElementById('trackType').textContent = meta.label;
-        document.getElementById('trackDest').textContent = v.dest;
-        document.getElementById('trackGps').textContent = 'Sist GPS: ' + formatGpsAge(v.lastUpdated);
-        document.getElementById('trackDist').textContent = formatDist(distKm);
-        document.getElementById('trackEtaLabel').textContent = 'ETA til ' + nextStop;
-        document.getElementById('trackEta').textContent = Math.max(1, Math.round(etaMin)) + ' min';
-        document.getElementById('thresholdVal').textContent = state.thresholdMin;
-
-        const status = document.getElementById('trackStatus');
-        if (state.watchedAlerted) {
-          status.textContent = 'Varsel utløst!';
-          status.className = 'font-bold text-red-400';
-        } else {
-          status.textContent = 'Overvåker (≤ ' + state.thresholdMin + ' min)…';
-          status.className = 'font-semibold text-[#2dd4bf]';
-        }
+        // Varselkort skal kun vises for valgt busstopp/avgang, ikke for enkeltkjøretøy
+        card.classList.add('hidden');
       }
 
       function renderAll() {
@@ -2442,39 +2403,138 @@
       }
 
       function selectVehicle(id, pan) {
-        state.watchedDeparture = null;
-        state.watchedId = id;
-        state.watchedAlerted = false;
         const v = state.vehicles.find(item => item.id === id);
-        if (v && pan) map.panTo([v.lat, v.lng], { animate: true });
+        if (!v) return;
+        state.watchedId = id;
+        state.watchedDeparture = null;
+        state.watchedAlerted = false;
+        if (pan) map.panTo([v.lat, v.lng], { animate: true });
         renderAll();
-        checkAlerts();
+        showVehicleRouteOnMap(v);
       }
 
-      function advanceSimVehicles(manualRefresh) {
-        // Gently nudge vehicles along their last observed direction while fetching
+      async function showVehicleRouteOnMap(v) {
+        if (!v) return;
+        routeLayer.clearLayers();
+        const clearBtn = document.getElementById('btnClearRoute');
+        if (clearBtn) clearBtn.classList.add('hidden');
+
+        // Finn stoppested for destinasjon (endepunkt) - først lokalt, deretter via Entur geocoder
+        let target = null;
+        if (v.dest) {
+          const destLower = v.dest.toLowerCase();
+          target = transitStops.find(s => s.name && (s.name.toLowerCase() === destLower || destLower.includes(s.name.toLowerCase()))) || null;
+        }
+        if (!target && v.dest && v.dest !== 'Ukjent destinasjon') {
+          try {
+            const matches = await geocodeStops(v.dest);
+            if (matches && matches.length > 0) target = matches[0];
+          } catch (e) {}
+        }
+        if (!target && v.nextStop) {
+          const nameLower = v.nextStop.toLowerCase();
+          target = transitStops.find(s => s.name && s.name.toLowerCase() === nameLower) || null;
+        }
+        if (!target) {
+          const nearest = findNearestStop(v);
+          if (nearest && nearest.stop) target = nearest.stop;
+        }
+        if (!target) {
+          showToast('Rute ikke tilgjengelig', 'Fant ikke stoppested å tegne rute mot for ' + v.line + '.', 'info');
+          return;
+        }
+
+        const mode = v.type === 'train' ? 'rail' : (v.type === 'ferry' ? 'water' : 'bus');
+        const fromLoc = { coordinates: { latitude: v.lat, longitude: v.lng } };
+        const toLoc = (target.id && String(target.id).startsWith('NSR:StopPlace:'))
+          ? { place: target.id }
+          : { coordinates: { latitude: target.lat, longitude: target.lng } };
+
+        const query =
+          'query($from: Location!, $to: Location!, $modes: Modes) {' +
+          '  trip(from: $from, to: $to, numTripPatterns: 1, modes: $modes) {' +
+          '    tripPatterns { legs { mode fromPlace { name latitude longitude } toPlace { name latitude longitude } pointsOnLink { points } } }' +
+          '  }' +
+          '}';
+
+        async function fetchTripPatterns(withModes) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 8000);
+          try {
+            const variables = { from: fromLoc, to: toLoc };
+            if (withModes) variables.modes = { transportModes: [{ transportMode: mode }] };
+            const res = await fetch(ENTUR_GRAPHQL_URL, {
+              method: 'POST',
+              headers: {
+                'ET-Client-Name': ENTUR_CLIENT_NAME,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({ query, variables }),
+              signal: controller.signal
+            });
+            clearTimeout(timeout);
+            if (!res.ok) return [];
+            const json = await res.json();
+            return (json && json.data && json.data.trip && json.data.trip.tripPatterns) || [];
+          } catch (e) {
+            clearTimeout(timeout);
+            return [];
+          }
+        }
+
+        let patterns = await fetchTripPatterns(true);
+        if (!patterns.length) {
+          patterns = await fetchTripPatterns(false);
+        }
+
+        if (patterns.length && patterns[0].legs && patterns[0].legs.length) {
+          const boundsPts = [];
+          patterns[0].legs.forEach(leg => {
+            const from = leg.fromPlace;
+            const to = leg.toPlace;
+            if (!from || !to) return;
+            const encoded = leg.pointsOnLink && leg.pointsOnLink.points;
+            const coords = encoded ? decodePolyline(encoded) : [];
+            const latLngs = coords.length >= 2
+              ? coords
+              : [[from.latitude, from.longitude], [to.latitude, to.longitude]];
+
+            L.polyline(latLngs, {
+              color: '#0f766e', // Mørk grønn
+              weight: 5,
+              opacity: 0.94,
+              lineJoin: 'round',
+              lineCap: 'round',
+            }).addTo(routeLayer);
+
+            latLngs.forEach(pt => boundsPts.push(pt));
+          });
+          if (boundsPts.length) {
+            map.fitBounds(L.latLngBounds(boundsPts), { padding: [55, 55], maxZoom: 15 });
+          }
+          if (clearBtn) clearBtn.classList.remove('hidden');
+          showToast('Rute vist', TYPE_META[v.type].icon + ' ' + v.line + ' → ' + (v.dest || target.name), 'info');
+        } else {
+          showToast('Rute ikke funnet', 'Entur returnerte ingen veirute for ' + v.line + '.', 'info');
+        }
       }
 
       const busRoadPathCache = new Map();
-      const busRoadPathPending = new Set();
-      let busRoadFetchInFlight = 0;
+      let busRoadPathInFlight = 0;
 
       async function ensureBusRoadPath(v, target) {
-        if (!v || !target) return;
+        if (!v || !target || busRoadPathInFlight >= 2) return;
         const key = v.id + '|' + target.name;
-        if (busRoadPathCache.has(key) || busRoadPathPending.has(key)) return;
-        // Limit concurrent background route lookups to avoid rate limits
-        if (busRoadFetchInFlight >= 2) return;
-
-        busRoadPathPending.add(key);
-        busRoadFetchInFlight += 1;
-
+        if (busRoadPathCache.has(key)) return;
+        busRoadPathCache.set(key, null);
+        busRoadPathInFlight += 1;
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 5000);
         try {
           const query =
-            'query($from: Location!, $to: Location!) {' +
-            '  trip(from: $from, to: $to, numTripPatterns: 1, modes: { transportModes: [{ transportMode: bus }] }) {' +
+            'query($from: Location!, $to: Location!, $modes: Modes) {' +
+            '  trip(from: $from, to: $to, numTripPatterns: 1, modes: $modes) {' +
             '    tripPatterns { legs { pointsOnLink { points } } }' +
             '  }' +
             '}';
@@ -2489,40 +2549,40 @@
               query,
               variables: {
                 from: { coordinates: { latitude: v.lat, longitude: v.lng } },
-                to: { coordinates: { latitude: target.lat, longitude: target.lng } }
+                to: { coordinates: { latitude: target.lat, longitude: target.lng } },
+                modes: { transportModes: [{ transportMode: 'bus' }] }
               }
             }),
             signal: controller.signal
           });
           clearTimeout(timeout);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
+          if (!res.ok) return;
           const json = await res.json();
-          const patterns = (json && json.data && json.data.trip && json.data.trip.tripPatterns) || [];
-          const legs = (patterns[0] && patterns[0].legs) || [];
-          let pts = [];
+          const legs =
+            (json && json.data && json.data.trip && json.data.trip.tripPatterns &&
+              json.data.trip.tripPatterns[0] && json.data.trip.tripPatterns[0].legs) || [];
+          const pts = [];
           legs.forEach(leg => {
             const encoded = leg.pointsOnLink && leg.pointsOnLink.points;
-            if (encoded) pts = pts.concat(decodePolyline(encoded));
+            if (encoded) decodePolyline(encoded).forEach(pt => pts.push(pt));
           });
-          busRoadPathCache.set(key, pts.length >= 2 ? { points: pts, idx: 0 } : null);
+          if (pts.length >= 2) {
+            busRoadPathCache.set(key, { points: pts, idx: 0 });
+          }
         } catch (err) {
           clearTimeout(timeout);
-          busRoadPathCache.set(key, null);
         } finally {
-          busRoadPathPending.delete(key);
-          busRoadFetchInFlight = Math.max(0, busRoadFetchInFlight - 1);
+          busRoadPathInFlight = Math.max(0, busRoadPathInFlight - 1);
         }
       }
 
       function nudgeVehiclesWhileFetching() {
-        if (state.vehicles.length === 0) return;
-        // Keep nudging smoothly while waiting for fresh Entur data
         state.vehicles.forEach(v => {
           const m = vehicleMarkers.get(v.id);
           if (!m) return;
           const cur = m.getLatLng();
 
-          // 1. Prefer moving toward the vehicle's actual next stop coordinates
+          // 1. Try matching v.nextStop in transitStops
           let target = null;
           if (v.nextStop) {
             const nameLower = v.nextStop.toLowerCase();
@@ -2705,6 +2765,8 @@
           ENTUR_DATASETS = selected;
           try { localStorage.setItem(DATASETS_KEY, JSON.stringify(ENTUR_DATASETS)); } catch (e) {}
           closeDatasetDropdown();
+          state.vehicles = state.vehicles.filter(v => !v.datasetId || ENTUR_DATASETS.includes(v.datasetId));
+          renderAll();
           showToast('Kilder oppdatert', 'Henter data fra: ' + ENTUR_DATASETS.join(', '), 'info');
           fetchEnturVehicles(true);
         };
