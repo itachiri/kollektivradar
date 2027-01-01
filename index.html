@@ -610,6 +610,7 @@
     </div>
     <div class="topbar-right">
       <button id="btnMapStyleToggle" type="button" title="Velg karttype" aria-expanded="false" aria-controls="mapStyleDropdown" class="icon-btn">🗺️</button>
+      <button id="btnDatasetToggle" type="button" title="Velg kollektivkilder (API)" aria-expanded="false" aria-controls="datasetDropdown" class="pill-btn">Kilder</button>
       <button id="btnOpenPlanner" type="button" title="Reiseplanlegger" class="pill-btn">Reise</button>
       <button id="btnOpenPos" type="button" title="Min posisjon" class="pill-btn">Min posisjon</button>
       <button id="btnRefreshNow" type="button" title="Oppdater nå" class="icon-btn">↻</button>
@@ -627,6 +628,13 @@
     <button type="button" data-style="gray" class="style-btn map-style-option" role="menuitem"><span>Gråtone</span><span class="style-check hidden">✓</span></button>
     <button type="button" data-style="color" class="style-btn map-style-option" role="menuitem"><span>Farge</span><span class="style-check hidden">✓</span></button>
     <button type="button" data-style="sat" class="style-btn map-style-option" role="menuitem"><span>Satellitt</span><span class="style-check hidden">✓</span></button>
+  </div>
+
+  <!-- Dataset / API Sources Dropdown Menu -->
+  <div id="datasetDropdown" class="hidden" style="position:fixed;top:calc(var(--topbar-h, 58px) + 6px);right:12px;min-width:190px;z-index:1250;padding:8px;border-radius:14px;background:rgba(3, 37, 48, 0.92);border:1px solid rgba(94, 234, 212, 0.28);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:0 14px 32px rgba(3, 37, 48, 0.52);" role="menu" aria-label="Kollektivkilder">
+    <div style="font-size:10px;font-weight:700;color:#5eead4;margin-bottom:6px;padding:0 4px;">Entur API-kilder</div>
+    <div id="datasetCheckboxList" style="display:flex;flex-direction:column;gap:4px;"></div>
+    <button id="btnApplyDatasets" type="button" style="width:100%;margin-top:8px;padding:5px 10px;border-radius:9px;font-size:10.5px;font-weight:700;background:#14b8a6;color:#032530;border:none;cursor:pointer;">Bruk og oppdater</button>
   </div>
 
   <!-- Toast & Alert Banner (pointer-events: none when empty) -->
@@ -948,8 +956,23 @@
       const POS_KEY = 'rosalina_user_pos_v1';
       const HOUSE_KEY = 'rosalina_house_pos_v1';
       const WORK_KEY = 'kollektivradar_work_pos_v1';
+      const DATASETS_KEY = 'rosalina_entur_datasets_v1';
       const ENTUR_VM_BASE_URL = 'https://api.entur.io/realtime/v1/rest/vm';
-      const ENTUR_DATASETS = ['KOL', 'GOA'];
+      const AVAILABLE_DATASETS = [
+        { id: 'KOL', label: 'Kolumbus (Rogaland)' },
+        { id: 'GOA', label: 'Go-Ahead (Jærbanen)' },
+        { id: 'VYG', label: 'Vy (Tog)' },
+        { id: 'SKY', label: 'Skyss (Vestland)' },
+        { id: 'RUT', label: 'Ruter (Oslo/Akershus)' },
+        { id: 'ATB', label: 'AtB (Trøndelag)' },
+      ];
+      let ENTUR_DATASETS = (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(DATASETS_KEY) || 'null');
+          if (Array.isArray(saved) && saved.length > 0) return saved;
+        } catch (e) {}
+        return ['KOL', 'GOA'];
+      })();
       const ENTUR_GRAPHQL_URL = 'https://api.entur.io/journey-planner/v3/graphql';
       const ENTUR_GEOCODER_REVERSE_URL = 'https://api.entur.io/geocoder/v1/reverse';
       const ENTUR_CLIENT_NAME = 'italo-kollektivradar-sandnes';
@@ -2626,141 +2649,72 @@
         }
       });
 
-      document.getElementById('btnTheme').onclick = function () {
-        state.darkMode = !state.darkMode;
-        document.body.classList.toggle('dark', state.darkMode);
-        document.documentElement.classList.toggle('dark', state.darkMode);
-        document.getElementById('iconMoon').classList.toggle('hidden', state.darkMode);
-        document.getElementById('iconSun').classList.toggle('hidden', !state.darkMode);
-        syncStyleButtons();
-      };
+      const datasetDropdown = document.getElementById('datasetDropdown');
+      const btnDatasetToggle = document.getElementById('btnDatasetToggle');
+      const datasetCheckboxList = document.getElementById('datasetCheckboxList');
+      const btnApplyDatasets = document.getElementById('btnApplyDatasets');
 
-      document.getElementById('btnRefreshNow').onclick = function () {
-        fetchEnturVehicles(true);
-        fetchNearbyEnturStops(true, false);
-      };
+      function renderDatasetOptions() {
+        if (!datasetCheckboxList) return;
+        datasetCheckboxList.innerHTML = '';
+        AVAILABLE_DATASETS.forEach(ds => {
+          const label = document.createElement('label');
+          label.style.cssText = 'display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:10.5px;color:#f0fdfa;';
+          const checked = ENTUR_DATASETS.includes(ds.id);
+          label.innerHTML =
+            '<input type="checkbox" value="' + ds.id + '" ' + (checked ? 'checked' : '') + ' style="accent-color:#14b8a6;cursor:pointer;" />' +
+            '<span><strong>' + ds.id + '</strong> – ' + ds.label.split(' (')[0] + '</span>';
+          datasetCheckboxList.appendChild(label);
+        });
+      }
 
-      document.getElementById('btnToggleSidebar').onclick = function () {
-        document.getElementById('sidebar').classList.toggle('hidden');
-        map.invalidateSize();
-      };
-      document.getElementById('btnCloseSidebar').onclick = function () {
-        document.getElementById('sidebar').classList.add('hidden');
-        map.invalidateSize();
-      };
+      function closeDatasetDropdown() {
+        if (!datasetDropdown || !btnDatasetToggle) return;
+        datasetDropdown.classList.add('hidden');
+        btnDatasetToggle.setAttribute('aria-expanded', 'false');
+      }
 
-      document.getElementById('btnOpenPos').onclick = function () {
-        document.getElementById('posPanel').classList.toggle('hidden');
-        syncPosUI();
-        map.panTo([state.userPos.lat, state.userPos.lng], { animate: true });
-      };
-      document.getElementById('btnClosePos').onclick = function () {
-        document.getElementById('posPanel').classList.add('hidden');
-      };
-
-      document.getElementById('btnUseGps').onclick = function () {
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        if (!navigator.geolocation) {
-          msg.textContent = 'Geolokasjon støttes ikke i denne nettleseren.';
-          return;
-        }
-        msg.textContent = 'Henter GPS-posisjon…';
-        navigator.geolocation.getCurrentPosition(
-          function (pos) {
-            updateUserPos(pos.coords.latitude, pos.coords.longitude, 'GPS');
-            map.setView([pos.coords.latitude, pos.coords.longitude], 16);
-            msg.textContent = 'GPS-posisjon oppdatert!';
-          },
-          function () {
-            msg.textContent = 'Kunne ikke hente GPS (tilgang avslått eller tidsavbrudd).';
-          },
-          { enableHighAccuracy: true, timeout: 8000 }
-        );
-      };
-
-      document.getElementById('btnSavePos').onclick = function () {
-        const lat = parseFloat(document.getElementById('inputLat').value);
-        const lng = parseFloat(document.getElementById('inputLng').value);
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-          msg.textContent = 'Ugyldige koordinater.';
-          return;
-        }
-        updateUserPos(lat, lng, 'Manuell');
-        map.setView([lat, lng], Math.max(map.getZoom(), 15));
-        userMarker.openPopup();
-        msg.textContent = 'Manuell posisjon lagret.';
-      };
-
-      document.getElementById('btnSaveHome').onclick = function () {
-        const lat = parseFloat(document.getElementById('inputHomeLat').value);
-        const lng = parseFloat(document.getElementById('inputHomeLng').value);
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-          msg.textContent = 'Ugyldige koordinater for Hjem.';
-          return;
-        }
-        state.housePos = { ...state.housePos, lat, lng };
-        saveCoords(HOUSE_KEY, state.housePos);
-        houseMarker.setLatLng([lat, lng]);
-        houseMarker.setPopupContent(buildHousePopupHtml());
-        map.panTo([lat, lng], { animate: true });
-        msg.textContent = 'Koordinater for Hjem lagret.';
-        showToast('Hjem oppdatert', 'Ny plassering for 3D-huset er lagret.', 'info');
-      };
-
-      document.getElementById('btnUseHome').onclick = function () {
-        updateUserPos(state.housePos.lat, state.housePos.lng, state.housePos.name);
-        map.setView([state.housePos.lat, state.housePos.lng], INITIAL_ZOOM);
-        userMarker.openPopup();
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        msg.textContent = 'Sentrert på Hjem (' + state.housePos.name + ').';
-      };
-
-      document.getElementById('btnSaveWork').onclick = function () {
-        const lat = parseFloat(document.getElementById('inputWorkLat').value);
-        const lng = parseFloat(document.getElementById('inputWorkLng').value);
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-          msg.textContent = 'Ugyldige koordinater for Jobb.';
-          return;
-        }
-        state.workPos = { ...state.workPos, lat, lng };
-        saveCoords(WORK_KEY, state.workPos);
-        workMarker.setLatLng([lat, lng]);
-        workMarker.setPopupContent(buildWorkPopupHtml());
-        map.panTo([lat, lng], { animate: true });
-        msg.textContent = 'Koordinater for Jobb lagret.';
-        showToast('Jobb oppdatert', 'Ny plassering for 3D-barnehagen er lagret.', 'info');
-      };
-
-      document.getElementById('btnUseWork').onclick = function () {
-        updateUserPos(state.workPos.lat, state.workPos.lng, state.workPos.name);
-        map.setView([state.workPos.lat, state.workPos.lng], INITIAL_ZOOM);
-        userMarker.openPopup();
-        const msg = document.getElementById('gpsMsg');
-        msg.classList.remove('hidden');
-        msg.textContent = 'Sentrert på Jobb (' + state.workPos.name + ').';
-      };
-
-      document.querySelectorAll('.filter-chip').forEach(btn => {
-        btn.onclick = function () {
-          state.filter = btn.getAttribute('data-filter');
-          document.querySelectorAll('.filter-chip').forEach(b => {
-            const active = b === btn;
-            b.className =
-              'filter-chip flex-1 py-1 rounded-full text-[10.5px] transition ' +
-              (active
-                ? 'font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4]'
-                : 'font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c]');
-          });
-          renderAll();
+      if (btnDatasetToggle && datasetDropdown) {
+        btnDatasetToggle.onclick = function (ev) {
+          ev.stopPropagation();
+          closeMapStyleDropdown();
+          const willOpen = datasetDropdown.classList.contains('hidden');
+          if (willOpen) {
+            renderDatasetOptions();
+            const rect = btnDatasetToggle.getBoundingClientRect();
+            const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - 204));
+            datasetDropdown.style.left = leftPos + 'px';
+            datasetDropdown.style.right = 'auto';
+            datasetDropdown.classList.remove('hidden');
+            btnDatasetToggle.setAttribute('aria-expanded', 'true');
+          } else {
+            closeDatasetDropdown();
+          }
         };
+      }
+
+      if (btnApplyDatasets && datasetCheckboxList) {
+        btnApplyDatasets.onclick = function (ev) {
+          ev.stopPropagation();
+          const selected = Array.from(datasetCheckboxList.querySelectorAll('input[type="checkbox"]:checked'))
+            .map(el => el.value);
+          if (selected.length === 0) {
+            showToast('Velg minst én kilde', 'Du må ha minst én aktiv Entur-kilde.', 'info');
+            return;
+          }
+          ENTUR_DATASETS = selected;
+          try { localStorage.setItem(DATASETS_KEY, JSON.stringify(ENTUR_DATASETS)); } catch (e) {}
+          closeDatasetDropdown();
+          showToast('Kilder oppdatert', 'Henter data fra: ' + ENTUR_DATASETS.join(', '), 'info');
+          fetchEnturVehicles(true);
+        };
+      }
+
+      document.addEventListener('click', function (ev) {
+        if (!datasetDropdown || datasetDropdown.classList.contains('hidden')) return;
+        if (!datasetDropdown.contains(ev.target) && ev.target !== btnDatasetToggle) {
+          closeDatasetDropdown();
+        }
       });
 
       document.getElementById('btnCloseTrack').onclick = function () {
@@ -2768,6 +2722,125 @@
         state.watchedDeparture = null;
         state.watchedAlerted = false;
         renderAll();
+      };
+
+      // Topbar: Min posisjon, Oppdater nå, Tema, Sidemeny
+      const posPanel = document.getElementById('posPanel');
+      const sidebar = document.getElementById('sidebar');
+
+      document.getElementById('btnOpenPos').onclick = function () {
+        const willOpen = posPanel.classList.contains('hidden');
+        posPanel.classList.toggle('hidden');
+        if (willOpen) syncPosUI();
+      };
+
+      document.getElementById('btnClosePos').onclick = function () {
+        posPanel.classList.add('hidden');
+      };
+
+      document.getElementById('btnToggleSidebar').onclick = function () {
+        const willOpen = sidebar.classList.contains('hidden');
+        sidebar.classList.toggle('hidden');
+        if (willOpen) document.getElementById('plannerPanel').classList.add('hidden');
+      };
+
+      document.getElementById('btnCloseSidebar').onclick = function () {
+        sidebar.classList.add('hidden');
+      };
+
+      document.getElementById('btnRefreshNow').onclick = function () {
+        fetchEnturVehicles(true);
+        fetchNearbyEnturStops(true, false);
+      };
+
+      document.getElementById('btnTheme').onclick = function () {
+        state.darkMode = !state.darkMode;
+        document.body.classList.toggle('dark', state.darkMode);
+        document.getElementById('iconMoon').classList.toggle('hidden', state.darkMode);
+        document.getElementById('iconSun').classList.toggle('hidden', !state.darkMode);
+      };
+
+      // Sidebar filter chips
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        btn.onclick = function () {
+          state.filter = btn.getAttribute('data-filter') || 'all';
+          document.querySelectorAll('.filter-chip').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'filter-chip flex-1 py-1 rounded-full text-[10.5px] font-bold bg-[#14b8a6] text-[#032530] border border-[#5eead4] transition'
+              : 'filter-chip flex-1 py-1 rounded-full text-[10.5px] font-semibold bg-[#053c47] text-[#ccfbf1] border border-[#0d6073] hover:bg-[#084c5c] transition';
+          });
+          renderAll();
+        };
+      });
+
+      // Min posisjon: GPS & manual save
+      const gpsMsg = document.getElementById('gpsMsg');
+      document.getElementById('btnUseGps').onclick = function () {
+        if (!navigator.geolocation) {
+          gpsMsg.textContent = 'GPS støttes ikke i denne nettleseren.';
+          gpsMsg.classList.remove('hidden');
+          return;
+        }
+        gpsMsg.textContent = 'Henter GPS-posisjon…';
+        gpsMsg.classList.remove('hidden');
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            updateUserPos(lat, lng, 'GPS');
+            map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: true });
+            gpsMsg.textContent = 'GPS oppdatert!';
+            setTimeout(() => gpsMsg.classList.add('hidden'), 3000);
+          },
+          () => {
+            gpsMsg.textContent = 'Kunne ikke hente GPS-posisjon. Sjekk tillatelser.';
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      };
+
+      document.getElementById('btnSavePos').onclick = function () {
+        const lat = parseFloat(document.getElementById('inputLat').value);
+        const lng = parseFloat(document.getElementById('inputLng').value);
+        if (isNaN(lat) || isNaN(lng)) return;
+        updateUserPos(lat, lng, 'Manuell');
+        map.panTo([lat, lng], { animate: true });
+        showToast('Posisjon oppdatert', lat.toFixed(5) + ', ' + lng.toFixed(5), 'info');
+      };
+
+      // Hjem (3D hus)
+      document.getElementById('btnUseHome').onclick = function () {
+        updateUserPos(state.housePos.lat, state.housePos.lng, state.housePos.name);
+        map.panTo([state.housePos.lat, state.housePos.lng], { animate: true });
+      };
+
+      document.getElementById('btnSaveHome').onclick = function () {
+        const lat = parseFloat(document.getElementById('inputHomeLat').value);
+        const lng = parseFloat(document.getElementById('inputHomeLng').value);
+        if (isNaN(lat) || isNaN(lng)) return;
+        state.housePos = { ...state.housePos, lat, lng };
+        saveCoords(HOUSE_KEY, state.housePos);
+        houseMarker.setLatLng([lat, lng]);
+        houseMarker.setPopupContent(buildHousePopupHtml());
+        showToast('Hjem lagret', lat.toFixed(5) + ', ' + lng.toFixed(5), 'info');
+      };
+
+      // Jobb (3D barnehage)
+      document.getElementById('btnUseWork').onclick = function () {
+        updateUserPos(state.workPos.lat, state.workPos.lng, state.workPos.name);
+        map.panTo([state.workPos.lat, state.workPos.lng], { animate: true });
+      };
+
+      document.getElementById('btnSaveWork').onclick = function () {
+        const lat = parseFloat(document.getElementById('inputWorkLat').value);
+        const lng = parseFloat(document.getElementById('inputWorkLng').value);
+        if (isNaN(lat) || isNaN(lng)) return;
+        state.workPos = { ...state.workPos, lat, lng };
+        saveCoords(WORK_KEY, state.workPos);
+        workMarker.setLatLng([lat, lng]);
+        workMarker.setPopupContent(buildWorkPopupHtml());
+        showToast('Jobb lagret', lat.toFixed(5) + ', ' + lng.toFixed(5), 'info');
       };
 
       document.getElementById('thresholdSlider').oninput = function (e) {
